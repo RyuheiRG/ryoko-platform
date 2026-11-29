@@ -17,6 +17,7 @@ class Settings(CommonSettings):
         "https://ryuheirg.dev,"
         "https://www.ryuheirg.dev,"
         "https://cms.ryuheirg.dev,"
+        "https://ryuheirg.github.io,"
         "http://localhost:4321,"
         "http://localhost:5173"
     )
