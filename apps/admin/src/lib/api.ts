@@ -5,6 +5,41 @@ const WEBHOOK_BASE = (import.meta.env.VITE_WEBHOOK_API_URL ?? "/webhook-api").re
 const METRICS_URL = import.meta.env.VITE_METRICS_API_URL ?? "/metrics-api/graphql";
 
 const STORAGE_KEY = "ryoko.cms.session";
+const SITE_STORAGE_KEY = "ryoko.cms.site";
+
+export type SiteSlug = "landing" | "blog";
+
+function readStoredSite(): SiteSlug {
+  try {
+    return window.localStorage.getItem(SITE_STORAGE_KEY) === "blog" ? "blog" : "landing";
+  } catch {
+    return "landing";
+  }
+}
+
+let activeSite: SiteSlug = readStoredSite();
+
+export function getActiveSite(): SiteSlug {
+  return activeSite;
+}
+
+export function setActiveSite(site: SiteSlug): void {
+  activeSite = site;
+  try {
+    window.localStorage.setItem(SITE_STORAGE_KEY, site);
+  } catch {
+    // Storage can be unavailable; the in-memory selection still works.
+  }
+}
+
+/** Adds the selected product to CMS requests so the API scopes the response. */
+export function withSite(path: string): string {
+  if (!path.startsWith("/v1/admin/") || path.startsWith("/v1/admin/sites")) {
+    return path;
+  }
+  const separator = path.includes("?") ? "&" : "?";
+  return `${path}${separator}site=${activeSite}`;
+}
 
 export interface StoredSession {
   accessToken: string;
@@ -231,31 +266,31 @@ function jsonInit(method: string, body?: unknown): RequestInit {
 
 export const api = {
   get<T>(path: string): Promise<T> {
-    return request<T>(contentUrl(path));
+    return request<T>(contentUrl(withSite(path)));
   },
   post<T>(path: string, body?: unknown): Promise<T> {
-    return request<T>(contentUrl(path), jsonInit("POST", body));
+    return request<T>(contentUrl(withSite(path)), jsonInit("POST", body));
   },
   put<T>(path: string, body?: unknown): Promise<T> {
-    return request<T>(contentUrl(path), jsonInit("PUT", body));
+    return request<T>(contentUrl(withSite(path)), jsonInit("PUT", body));
   },
   patch<T>(path: string, body?: unknown): Promise<T> {
-    return request<T>(contentUrl(path), jsonInit("PATCH", body));
+    return request<T>(contentUrl(withSite(path)), jsonInit("PATCH", body));
   },
   delete<T = null>(path: string): Promise<T> {
-    return request<T>(contentUrl(path), { method: "DELETE" });
+    return request<T>(contentUrl(withSite(path)), { method: "DELETE" });
   },
   upload<T>(path: string, form: FormData, method = "POST"): Promise<T> {
-    return request<T>(contentUrl(path), { method, body: form });
+    return request<T>(contentUrl(withSite(path)), { method, body: form });
   },
 };
 
 export const webhookApi = {
   get<T>(path: string): Promise<T> {
-    return request<T>(webhookUrl(path));
+    return request<T>(webhookUrl(withSite(path)));
   },
   post<T>(path: string): Promise<T> {
-    return request<T>(webhookUrl(path), { method: "POST" });
+    return request<T>(webhookUrl(withSite(path)), { method: "POST" });
   },
 };
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 from sqlalchemy import func, or_, select
@@ -30,6 +31,7 @@ from ryoko_common.pagination import PageMeta, page_meta
 async def list_public_posts(
     session: AsyncSession,
     *,
+    site_id: uuid.UUID | None = None,
     page: int,
     limit: int,
     tag: str | None,
@@ -38,6 +40,8 @@ async def list_public_posts(
     sort: str,
 ) -> tuple[list[PostSummaryRead], PageMeta]:
     filters: list[Any] = [Post.publish_status == "published"]
+    if site_id is not None:
+        filters.append(Post.site_id == site_id)
     if tag:
         filters.append(Post.tags.any(Tag.slug == tag))
     if featured is not None:
@@ -72,36 +76,46 @@ async def list_public_posts(
         .unique()
         .all()
     )
-    counts = await tag_counts(session, published_only=True)
+    counts = await tag_counts(session, published_only=True, site_id=site_id)
     return [post_summary(post, counts) for post in posts], meta
 
 
-async def get_public_post(session: AsyncSession, slug: str) -> PostRead:
+async def get_public_post(
+    session: AsyncSession, slug: str, *, site_id: uuid.UUID | None = None
+) -> PostRead:
+    filters: list[Any] = [Post.slug == slug, Post.publish_status == "published"]
+    if site_id is not None:
+        filters.append(Post.site_id == site_id)
     post = (
-        await session.execute(
-            select(Post)
-            .where(Post.slug == slug, Post.publish_status == "published")
-            .options(selectinload(Post.tags))
-        )
+        await session.execute(select(Post).where(*filters).options(selectinload(Post.tags)))
     ).scalar_one_or_none()
     if post is None:
         raise ProblemException(status=404, title="Not found", detail="Post no encontrado.")
-    counts = await tag_counts(session, published_only=True)
+    counts = await tag_counts(session, published_only=True, site_id=post.site_id)
     return post_read(post, counts)
 
 
-async def related_posts(session: AsyncSession, slug: str, limit: int) -> list[PostSummaryRead]:
+async def related_posts(
+    session: AsyncSession,
+    slug: str,
+    limit: int,
+    *,
+    site_id: uuid.UUID | None = None,
+) -> list[PostSummaryRead]:
+    filters: list[Any] = [Post.slug == slug, Post.publish_status == "published"]
+    if site_id is not None:
+        filters.append(Post.site_id == site_id)
     post = (
-        await session.execute(
-            select(Post)
-            .where(Post.slug == slug, Post.publish_status == "published")
-            .options(selectinload(Post.tags))
-        )
+        await session.execute(select(Post).where(*filters).options(selectinload(Post.tags)))
     ).scalar_one_or_none()
     if post is None:
         raise ProblemException(status=404, title="Not found", detail="Post no encontrado.")
     tag_ids = [tag.id for tag in post.tags]
-    base = select(Post).where(Post.publish_status == "published", Post.slug != slug)
+    base = select(Post).where(
+        Post.publish_status == "published",
+        Post.slug != slug,
+        Post.site_id == post.site_id,
+    )
     if tag_ids:
         base = base.where(Post.tags.any(Tag.id.in_(tag_ids)))
     candidates = (
@@ -131,7 +145,11 @@ async def related_posts(session: AsyncSession, slug: str, limit: int) -> list[Po
             (
                 await session.execute(
                     select(Post)
-                    .where(Post.publish_status == "published", Post.id.not_in(existing))
+                    .where(
+                        Post.publish_status == "published",
+                        Post.site_id == post.site_id,
+                        Post.id.not_in(existing),
+                    )
                     .options(selectinload(Post.tags))
                     .order_by(Post.published_at.desc())
                     .limit(limit - len(chosen))
@@ -142,13 +160,14 @@ async def related_posts(session: AsyncSession, slug: str, limit: int) -> list[Po
             .all()
         )
         chosen.extend(filler)
-    counts = await tag_counts(session, published_only=True)
+    counts = await tag_counts(session, published_only=True, site_id=post.site_id)
     return [post_summary(item, counts) for item in chosen]
 
 
 async def list_public_projects(
     session: AsyncSession,
     *,
+    site_id: uuid.UUID | None = None,
     page: int,
     limit: int,
     featured: bool | None,
@@ -156,6 +175,8 @@ async def list_public_projects(
     sort: str,
 ) -> tuple[list[ProjectSummaryRead], PageMeta]:
     filters: list[Any] = [Project.publish_status == "published"]
+    if site_id is not None:
+        filters.append(Project.site_id == site_id)
     if featured is not None:
         filters.append(Project.featured.is_(featured))
     if stack:
@@ -188,11 +209,16 @@ async def list_public_projects(
     return [project_summary(project, {}) for project in projects], meta
 
 
-async def get_public_project(session: AsyncSession, slug: str) -> ProjectRead:
+async def get_public_project(
+    session: AsyncSession, slug: str, *, site_id: uuid.UUID | None = None
+) -> ProjectRead:
+    filters: list[Any] = [Project.slug == slug, Project.publish_status == "published"]
+    if site_id is not None:
+        filters.append(Project.site_id == site_id)
     project = (
         await session.execute(
             select(Project)
-            .where(Project.slug == slug, Project.publish_status == "published")
+            .where(*filters)
             .options(selectinload(Project.gallery_items).joinedload(ProjectMedia.media))
         )
     ).scalar_one_or_none()
@@ -201,21 +227,35 @@ async def get_public_project(session: AsyncSession, slug: str) -> ProjectRead:
     return project_read(project)
 
 
-async def list_public_tags(session: AsyncSession) -> list[TagRead]:
-    tags = (await session.execute(select(Tag).order_by(Tag.name))).scalars().all()
-    counts = await tag_counts(session, published_only=True)
+async def list_public_tags(
+    session: AsyncSession, *, site_id: uuid.UUID | None = None
+) -> list[TagRead]:
+    stmt = select(Tag).order_by(Tag.name)
+    if site_id is not None:
+        stmt = stmt.where(Tag.site_id == site_id)
+    tags = (await session.execute(stmt)).scalars().all()
+    counts = await tag_counts(session, published_only=True, site_id=site_id)
     return [tag_read(tag, counts.get(tag.id, 0)) for tag in tags if counts.get(tag.id, 0) > 0]
 
 
-async def get_public_tag(session: AsyncSession, slug: str) -> tuple[TagRead, list[PostSummaryRead]]:
-    tag = (await session.execute(select(Tag).where(Tag.slug == slug))).scalar_one_or_none()
+async def get_public_tag(
+    session: AsyncSession, slug: str, *, site_id: uuid.UUID | None = None
+) -> tuple[TagRead, list[PostSummaryRead]]:
+    filters: list[Any] = [Tag.slug == slug]
+    if site_id is not None:
+        filters.append(Tag.site_id == site_id)
+    tag = (await session.execute(select(Tag).where(*filters))).scalar_one_or_none()
     if tag is None:
         raise ProblemException(status=404, title="Not found", detail="Tag no encontrado.")
     posts = (
         (
             await session.execute(
                 select(Post)
-                .where(Post.publish_status == "published", Post.tags.any(Tag.slug == slug))
+                .where(
+                    Post.site_id == tag.site_id,
+                    Post.publish_status == "published",
+                    Post.tags.any(Tag.slug == slug),
+                )
                 .options(selectinload(Post.tags))
                 .order_by(Post.published_at.desc())
             )
@@ -224,14 +264,19 @@ async def get_public_tag(session: AsyncSession, slug: str) -> tuple[TagRead, lis
         .unique()
         .all()
     )
-    counts = await tag_counts(session, published_only=True)
+    counts = await tag_counts(session, published_only=True, site_id=tag.site_id)
     if counts.get(tag.id, 0) <= 0:
         raise ProblemException(status=404, title="Not found", detail="Tag sin posts publicados.")
     return tag_read(tag, counts.get(tag.id, 0)), [post_summary(post, counts) for post in posts]
 
 
-async def list_public_redirects(session: AsyncSession) -> list[RedirectRead]:
-    rows = (await session.execute(select(Redirect).order_by(Redirect.created_at))).scalars().all()
+async def list_public_redirects(
+    session: AsyncSession, *, site_id: uuid.UUID | None = None
+) -> list[RedirectRead]:
+    stmt = select(Redirect).order_by(Redirect.created_at)
+    if site_id is not None:
+        stmt = stmt.where(Redirect.site_id == site_id)
+    rows = (await session.execute(stmt)).scalars().all()
     return [
         RedirectRead(
             id=row.id,

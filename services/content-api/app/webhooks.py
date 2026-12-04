@@ -16,13 +16,20 @@ from ryoko_common.time import iso_utc, utc_now
 logger = logging.getLogger("ryoko.webhooks")
 
 
-async def emit_event(event_type: str, data: dict[str, Any], actor_id: uuid.UUID | str) -> uuid.UUID:
+async def emit_event(
+    event_type: str,
+    data: dict[str, Any],
+    actor_id: uuid.UUID | str,
+    *,
+    site: str | None = None,
+) -> uuid.UUID:
     event_id = uuid.uuid4()
     envelope = {
         "event_id": str(event_id),
         "type": event_type,
         "occurred_at": iso_utc(utc_now()),
         "api_version": "v1",
+        "site": site,
         "data": data,
         "metadata": {"actor_id": str(actor_id), "source": "content-api"},
     }

@@ -32,19 +32,20 @@ import {
   startOfUtcDay,
   todayIsoDate,
 } from "../lib/format";
+import { useProduct } from "../lib/product";
 import { buildProjectActivity } from "../lib/projects";
 import { dashboardSchema } from "../lib/schemas";
 import { useToast } from "../lib/toast";
 
 const DASHBOARD_QUERY = `
-  query Dashboard($range: DateRangeInput!) {
-    pageViews(range: $range) { total points { date value } }
-    topPosts(range: $range, limit: 20) { slug title views }
-    projectViews(range: $range) { slug views }
-    projectClicks(range: $range) { slug clicks }
-    outboundClicks(range: $range, limit: 20) { url clicks }
-    adMetrics(range: $range) { impressions clicks ctr }
-    realtime(window_minutes: 5)
+  query Dashboard($range: DateRangeInput!, $siteId: String) {
+    pageViews(range: $range, site_id: $siteId) { total points { date value } }
+    topPosts(range: $range, limit: 20, site_id: $siteId) { slug title views }
+    projectViews(range: $range, site_id: $siteId) { slug views }
+    projectClicks(range: $range, site_id: $siteId) { slug clicks }
+    outboundClicks(range: $range, limit: 20, site_id: $siteId) { url clicks }
+    adMetrics(range: $range, site_id: $siteId) { impressions clicks ctr }
+    realtime(window_minutes: 5, site_id: $siteId)
   }
 `;
 
@@ -71,6 +72,7 @@ function StatCard({ label, value, detail }: { label: string; value: string; deta
 
 export function DashboardPage() {
   const { toast } = useToast();
+  const { site } = useProduct();
   const [days, setDays] = useState<RangeDays>(30);
   const [chartMode, setChartMode] = useState<ChartMode>("line");
   const [postSearch, setPostSearch] = useState("");
@@ -85,9 +87,9 @@ export function DashboardPage() {
   );
 
   const query = useQuery({
-    queryKey: ["dashboard", range.from, range.to],
+    queryKey: ["dashboard", site, range.from, range.to],
     queryFn: async () => {
-      const data = await graphql<unknown>(DASHBOARD_QUERY, { range });
+      const data = await graphql<unknown>(DASHBOARD_QUERY, { range, siteId: site });
       return dashboardSchema.parse(data);
     },
   });
@@ -139,7 +141,7 @@ export function DashboardPage() {
       <PageHeader
         eyebrow="Panel"
         title="Métricas"
-        description="Tráfico agregado del periodo seleccionado. Sin cookies, sin PII."
+        description={`Tráfico agregado del periodo seleccionado para ${site === "blog" ? "el blog" : "la landing"}. Sin cookies, sin PII.`}
         actions={
           <div className="flex flex-wrap gap-1">
             {ranges.map((item) => (

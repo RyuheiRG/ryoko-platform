@@ -12,6 +12,7 @@ from sqlalchemy import (
     String,
     Table,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, CITEXT, JSONB
@@ -23,6 +24,26 @@ from app.database import Base
 
 def uuid_pk() -> Mapped[uuid.UUID]:
     return mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+
+
+class Site(Base):
+    """Producto publicable: la landing y el blog son dos sitios independientes."""
+
+    __tablename__ = "sites"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    slug: Mapped[str] = mapped_column(CITEXT, unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    public_url: Mapped[str] = mapped_column(Text, nullable=False)
+    preview_url: Mapped[str | None] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
 
 
 class User(Base):
@@ -65,9 +86,16 @@ post_tags = Table(
 
 class Post(Base):
     __tablename__ = "posts"
+    __table_args__ = (UniqueConstraint("site_id", "slug", name="uq_posts_site_slug"),)
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    slug: Mapped[str] = mapped_column(CITEXT, unique=True, nullable=False)
+    site_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("sites.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    slug: Mapped[str] = mapped_column(CITEXT, nullable=False)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     excerpt: Mapped[str] = mapped_column(Text, nullable=False, default="")
     content_md: Mapped[str] = mapped_column(Text, nullable=False, default="")
@@ -97,6 +125,7 @@ class Post(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
 
+    site: Mapped[Site] = relationship(lazy="joined")
     cover: Mapped[Media | None] = relationship(foreign_keys=[cover_media_id], lazy="joined")
     og_image: Mapped[Media | None] = relationship(foreign_keys=[og_media_id], lazy="joined")
     author: Mapped[User] = relationship(back_populates="posts", lazy="joined")
@@ -107,12 +136,20 @@ class Post(Base):
 
 class Tag(Base):
     __tablename__ = "tags"
+    __table_args__ = (UniqueConstraint("site_id", "slug", name="uq_tags_site_slug"),)
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    slug: Mapped[str] = mapped_column(CITEXT, unique=True, nullable=False)
+    site_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("sites.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    slug: Mapped[str] = mapped_column(CITEXT, nullable=False)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
 
+    site: Mapped[Site] = relationship(lazy="joined")
     posts: Mapped[list[Post]] = relationship(secondary=post_tags, back_populates="tags")
 
 
@@ -133,9 +170,16 @@ class ProjectMedia(Base):
 
 class Project(Base):
     __tablename__ = "projects"
+    __table_args__ = (UniqueConstraint("site_id", "slug", name="uq_projects_site_slug"),)
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    slug: Mapped[str] = mapped_column(CITEXT, unique=True, nullable=False)
+    site_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("sites.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    slug: Mapped[str] = mapped_column(CITEXT, nullable=False)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
     case_study_md: Mapped[str] = mapped_column(Text, nullable=False, default="")
@@ -169,6 +213,7 @@ class Project(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
 
+    site: Mapped[Site] = relationship(lazy="joined")
     cover: Mapped[Media | None] = relationship(foreign_keys=[cover_media_id], lazy="joined")
     og_image: Mapped[Media | None] = relationship(foreign_keys=[og_media_id], lazy="joined")
     gallery_items: Mapped[list[ProjectMedia]] = relationship(
@@ -212,33 +257,55 @@ class Document(Base):
 class LandingSection(Base):
     __tablename__ = "landing_sections"
 
+    site_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("sites.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
     key: Mapped[str] = mapped_column(String(40), primary_key=True)
     content_json: Mapped[object] = mapped_column(JSONB, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
 
+    site: Mapped[Site] = relationship(lazy="joined")
+
 
 class SiteSetting(Base):
     __tablename__ = "site_settings"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    site_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("sites.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
     content_json: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
 
+    site: Mapped[Site] = relationship(lazy="joined")
+
 
 class Redirect(Base):
     __tablename__ = "redirects"
+    __table_args__ = (UniqueConstraint("site_id", "from_path", name="uq_redirects_site_path"),)
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    from_path: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    site_id: Mapped[uuid.UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("sites.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    from_path: Mapped[str] = mapped_column(Text, nullable=False)
     to_path: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[int] = mapped_column(Integer, nullable=False, default=301)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+    site: Mapped[Site] = relationship(lazy="joined")
 
 
 class RefreshToken(Base):

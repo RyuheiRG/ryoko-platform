@@ -144,10 +144,16 @@ def _lock(info: Info[Any, Any]) -> asyncio.Lock:
     return lock
 
 
-def _require_site_key(info: Info[Any, Any]) -> None:
+def _require_site_key(info: Info[Any, Any]) -> str:
     provided = _request(info).headers.get("x-site-key", "")
-    if not provided or not secrets.compare_digest(provided, settings.site_key):
+    if not provided:
         raise GraphQLContextError("X-Site-Key inválida.")
+    for site_slug, site_key in settings.site_key_map.items():
+        if secrets.compare_digest(provided, site_key):
+            return site_slug
+    if secrets.compare_digest(provided, settings.site_key):
+        return settings.site_id
+    raise GraphQLContextError("X-Site-Key inválida.")
 
 
 def _require_admin(info: Info[Any, Any]) -> None:
@@ -191,7 +197,9 @@ def _hash_ip(request: Request) -> str | None:
     return hashlib.sha256(f"{salt}:{daily}:{ip}".encode()).hexdigest()
 
 
-def _row(item: TrackEventInput, *, ip_hash: str | None, request: Request) -> dict[str, Any]:
+def _row(
+    item: TrackEventInput, *, site_id: str, ip_hash: str | None, request: Request
+) -> dict[str, Any]:
     country = request.headers.get("x-vercel-ip-country") or request.headers.get("cf-ipcountry")
     properties = item.properties
     if properties is not None and not isinstance(properties, dict):
@@ -200,7 +208,7 @@ def _row(item: TrackEventInput, *, ip_hash: str | None, request: Request) -> dic
         raise GraphQLContextError("properties supera 4 KB.")
     return {
         "event_id": item.event_id,
-        "site_id": settings.site_id,
+        "site_id": site_id,
         "event_type": item.type.value,
         "path": item.path[:2048],
         "post_slug": (item.post_slug[:200] if item.post_slug else None),
@@ -254,6 +262,7 @@ async def _count(
     to: datetime,
     event_types: tuple[str, ...],
     path: str | None = None,
+    site_id: str | None = None,
 ) -> int:
     stmt = (
         select(func.count())
@@ -266,6 +275,8 @@ async def _count(
     )
     if path:
         stmt = stmt.where(MetricsEvent.path == path)
+    if site_id:
+        stmt = stmt.where(MetricsEvent.site_id == site_id)
     return int(await session.scalar(stmt) or 0)
 
 
@@ -277,13 +288,19 @@ class Query:
         info: Info[Any, Any],
         range: DateRangeInput,
         path: str | None = None,
+        site_id: str | None = None,
     ) -> TimeSeries:
         _require_admin(info)
         async with _lock(info):
             start, end = _validate_range(range)
             session = _session(info)
             total = await _count(
-                session, from_=start, to=end, event_types=VIEW_EVENT_TYPES, path=path
+                session,
+                from_=start,
+                to=end,
+                event_types=VIEW_EVENT_TYPES,
+                path=path,
+                site_id=site_id,
             )
             rows = (
                 await session.execute(
@@ -296,6 +313,7 @@ class Query:
                         MetricsEvent.received_at <= end,
                         MetricsEvent.event_type.in_(VIEW_EVENT_TYPES),
                         *([MetricsEvent.path == path] if path else []),
+                        *([MetricsEvent.site_id == site_id] if site_id else []),
                     )
                     .group_by("day")
                     .order_by("day")
@@ -316,6 +334,7 @@ class Query:
         info: Info[Any, Any],
         range: DateRangeInput,
         limit: int = 10,
+        site_id: str | None = None,
     ) -> list[TopPost]:
         _require_admin(info)
         async with _lock(info):
@@ -329,6 +348,7 @@ class Query:
                         MetricsEvent.received_at <= end,
                         MetricsEvent.event_type == "POST_VIEW",
                         MetricsEvent.post_slug.is_not(None),
+                        *([MetricsEvent.site_id == site_id] if site_id else []),
                     )
                     .group_by(MetricsEvent.post_slug)
                     .order_by(func.count().desc())
@@ -341,7 +361,7 @@ class Query:
 
     @strawberry.field(name="projectViews")
     async def project_views(
-        self, info: Info[Any, Any], range: DateRangeInput
+        self, info: Info[Any, Any], range: DateRangeInput, site_id: str | None = None
     ) -> list[ProjectViews]:
         _require_admin(info)
         async with _lock(info):
@@ -355,6 +375,7 @@ class Query:
                         MetricsEvent.received_at <= end,
                         MetricsEvent.event_type == "PROJECT_VIEW",
                         MetricsEvent.project_slug.is_not(None),
+                        *([MetricsEvent.site_id == site_id] if site_id else []),
                     )
                     .group_by(MetricsEvent.project_slug)
                     .order_by(func.count().desc())
@@ -364,7 +385,7 @@ class Query:
 
     @strawberry.field(name="projectClicks")
     async def project_clicks(
-        self, info: Info[Any, Any], range: DateRangeInput
+        self, info: Info[Any, Any], range: DateRangeInput, site_id: str | None = None
     ) -> list[ProjectClicks]:
         _require_admin(info)
         async with _lock(info):
@@ -378,6 +399,7 @@ class Query:
                         MetricsEvent.received_at <= end,
                         MetricsEvent.event_type == "OUTBOUND_CLICK",
                         MetricsEvent.project_slug.is_not(None),
+                        *([MetricsEvent.site_id == site_id] if site_id else []),
                     )
                     .group_by(MetricsEvent.project_slug)
                     .order_by(func.count().desc())
@@ -391,6 +413,7 @@ class Query:
         info: Info[Any, Any],
         range: DateRangeInput,
         limit: int = 20,
+        site_id: str | None = None,
     ) -> list[OutboundClick]:
         _require_admin(info)
         async with _lock(info):
@@ -405,6 +428,7 @@ class Query:
                         MetricsEvent.received_at <= end,
                         MetricsEvent.event_type == "OUTBOUND_CLICK",
                         url.is_not(None),
+                        *([MetricsEvent.site_id == site_id] if site_id else []),
                     )
                     .group_by(url)
                     .order_by(func.count().desc())
@@ -415,7 +439,11 @@ class Query:
 
     @strawberry.field(name="adMetrics")
     async def ad_metrics(
-        self, info: Info[Any, Any], range: DateRangeInput, ad_id: str | None = None
+        self,
+        info: Info[Any, Any],
+        range: DateRangeInput,
+        ad_id: str | None = None,
+        site_id: str | None = None,
     ) -> AdMetrics:
         _require_admin(info)
         async with _lock(info):
@@ -427,6 +455,8 @@ class Query:
             ]
             if ad_id:
                 filters.append(MetricsEvent.ad_id == ad_id)
+            if site_id:
+                filters.append(MetricsEvent.site_id == site_id)
             rows = (
                 await session.execute(
                     select(MetricsEvent.event_type, func.count())
@@ -441,30 +471,35 @@ class Query:
             return AdMetrics(impressions=impressions, clicks=clicks, ctr=ctr)
 
     @strawberry.field(name="realtime")
-    async def realtime(self, info: Info[Any, Any], window_minutes: int = 5) -> int:
+    async def realtime(
+        self,
+        info: Info[Any, Any],
+        window_minutes: int = 5,
+        site_id: str | None = None,
+    ) -> int:
         _require_admin(info)
         async with _lock(info):
             session = _session(info)
             window = max(1, min(window_minutes, 60))
             cutoff = utc_now() - timedelta(minutes=window)
-            return int(
-                await session.scalar(
-                    select(func.count())
-                    .select_from(MetricsEvent)
-                    .where(MetricsEvent.received_at >= cutoff)
-                )
-                or 0
+            stmt = (
+                select(func.count())
+                .select_from(MetricsEvent)
+                .where(MetricsEvent.received_at >= cutoff)
             )
+            if site_id:
+                stmt = stmt.where(MetricsEvent.site_id == site_id)
+            return int(await session.scalar(stmt) or 0)
 
 
 @strawberry.type
 class Mutation:
     @strawberry.mutation(name="trackEvent")
     async def track_event(self, info: Info[Any, Any], input: TrackEventInput) -> TrackEventPayload:
-        _require_site_key(info)
+        site_id = _require_site_key(info)
         _validate_occurred_at(input.occurred_at)
         request = _request(info)
-        row = _row(input, ip_hash=_hash_ip(request), request=request)
+        row = _row(input, site_id=site_id, ip_hash=_hash_ip(request), request=request)
         async with _lock(info):
             inserted, _duplicates = await _insert_events(_session(info), [row])
         if inserted == 0:
@@ -475,7 +510,7 @@ class Mutation:
     async def track_events(
         self, info: Info[Any, Any], input: list[TrackEventInput]
     ) -> TrackEventsPayload:
-        _require_site_key(info)
+        site_id = _require_site_key(info)
         if not input:
             return TrackEventsPayload(accepted=0, duplicates=0)
         if len(input) > 20:
@@ -484,7 +519,9 @@ class Mutation:
             _validate_occurred_at(item.occurred_at)
         request = _request(info)
         ip_hash = _hash_ip(request)
-        rows = [_row(item, ip_hash=ip_hash, request=request) for item in input]
+        rows = [
+            _row(item, site_id=site_id, ip_hash=ip_hash, request=request) for item in input
+        ]
         async with _lock(info):
             accepted, duplicates = await _insert_events(_session(info), rows)
         return TrackEventsPayload(accepted=accepted, duplicates=duplicates)

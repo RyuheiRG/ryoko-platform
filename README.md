@@ -233,6 +233,12 @@ METRICS_SITE_KEY=dev-site-key
 pnpm build
 ```
 
+Cada producto consume solo su prefijo: la landing usa
+`/v1/public/sites/landing/*` y el blog `/v1/public/sites/blog/*`. Las rutas
+antiguas (`/v1/public/posts`, `/v1/public/projects`, etc.) siguen disponibles
+como aliases durante la migración. `METRICS_SITE_KEY` debe ser el key del
+producto correspondiente dentro de `SITE_KEYS`.
+
 El build debe generar las 24 páginas (3 posts, 3 proyectos, tags publicados y
 redirects) sin errores de Zod. El token público solo se usa en build; no debe
 exponerse en el cliente.
@@ -256,7 +262,7 @@ exponerse en el cliente.
 ## Seguridad
 
 - Nunca commitear `.env`, tokens, claves HMAC ni certificados.
-- Rotar `JWT_SECRET`, `CMS_API_TOKEN`, `WEBHOOK_SECRET`, `SITE_KEY` e
+- Rotar `JWT_SECRET`, `CMS_API_TOKEN`, `WEBHOOK_SECRET`, `SITE_KEY`/`SITE_KEYS` e
   `IP_HASH_SALT` en cada entorno.
 - El token público no puede escribir ni acceder a rutas admin.
 - Los webhooks rechazan firmas inválidas, timestamps viejos y eventos duplicados.

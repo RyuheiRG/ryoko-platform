@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 import shutil
 import uuid
@@ -19,6 +20,7 @@ from app.models import (
     Post,
     Project,
     ProjectMedia,
+    Site,
     SiteSetting,
     Tag,
     User,
@@ -37,6 +39,56 @@ DEFAULT_ADMIN_GITHUB = "https://github.com/RyuheiRG"
 DEFAULT_ADMIN_LINKEDIN = "https://www.linkedin.com/in/ryuhei-rg/"
 
 MEDIA_ORIGIN = "https://media.ryuheirg.dev"
+
+LANDING_SITE_ID = uuid.UUID("11111111-1111-4111-8111-111111111111")
+BLOG_SITE_ID = uuid.UUID("22222222-2222-4222-8222-222222222222")
+
+LANDING_SITE = Site(
+    id=LANDING_SITE_ID,
+    slug="landing",
+    name="Landing",
+    public_url="https://ryuheirg.dev",
+    is_active=True,
+    sort_order=0,
+)
+BLOG_SITE = Site(
+    id=BLOG_SITE_ID,
+    slug="blog",
+    name="Blog",
+    public_url="https://blog.ryuheirg.dev",
+    is_active=True,
+    sort_order=1,
+)
+
+
+def _blog_settings(landing_settings: dict[str, Any]) -> dict[str, Any]:
+    blog = copy.deepcopy(landing_settings)
+    blog.update(
+        {
+            "site_name": "Ryoko — Blog",
+            "tagline": "Notas técnicas y seguridad",
+            "description": (
+                "Bitácora técnica de Ricardo Reyes Gómez: desarrollo full stack, "
+                "seguridad y arquitectura."
+            ),
+            "url": "https://blog.ryuheirg.dev",
+            "nav": [
+                {"label": "Blog", "href": "/"},
+                {"label": "Etiquetas", "href": "/etiquetas"},
+                {"label": "Landing", "href": "https://ryuheirg.dev"},
+            ],
+            "seo_defaults": {
+                **blog["seo_defaults"],
+                "title": "Ryoko — Blog | Notas técnicas",
+                "description": (
+                    "Bitácora técnica de Ricardo Reyes Gómez: desarrollo full stack, "
+                    "seguridad y arquitectura."
+                ),
+                "og_image": "/og/blog.png",
+            },
+        }
+    )
+    return blog
 
 
 def _rewrite(value: Any, base_url: str) -> Any:
@@ -123,6 +175,10 @@ async def seed(session: AsyncSession) -> dict[str, int]:
     )
     _prepare_local_media()
 
+    await session.merge(LANDING_SITE)
+    await session.merge(BLOG_SITE)
+    await session.flush()
+
     media_ids: dict[str, str] = {}
     for key in ("portrait", "secureup", "vacaCubica"):
         item = payload["media"][key]
@@ -135,6 +191,7 @@ async def seed(session: AsyncSession) -> dict[str, int]:
         tag = await session.merge(
             Tag(
                 id=_uuid(item["id"]),
+                site_id=BLOG_SITE_ID,
                 slug=item["slug"],
                 name=item["name"],
                 description=item.get("description"),
@@ -151,6 +208,7 @@ async def seed(session: AsyncSession) -> dict[str, int]:
         created = _dt(item.get("published_at")) or _dt(item["updated_at"]) or utc_now()
         post = Post(
             id=_uuid(item["id"]),
+            site_id=BLOG_SITE_ID,
             slug=item["slug"],
             title=item["title"],
             excerpt=item["excerpt"],
@@ -181,6 +239,7 @@ async def seed(session: AsyncSession) -> dict[str, int]:
         cover_id = item.get("cover", {}).get("id") if item.get("cover") else None
         project = Project(
             id=_uuid(item["id"]),
+            site_id=LANDING_SITE_ID,
             slug=item["slug"],
             title=item["title"],
             summary=item["summary"],
@@ -232,17 +291,23 @@ async def seed(session: AsyncSession) -> dict[str, int]:
         "contact": landing["contact"],
     }
     for key, content in sections.items():
-        await session.merge(LandingSection(key=key, content_json=content))
-    await session.merge(SiteSetting(id=1, content_json=payload["site"]))
+        await session.merge(
+            LandingSection(site_id=LANDING_SITE_ID, key=key, content_json=content)
+        )
+    await session.merge(SiteSetting(site_id=LANDING_SITE_ID, content_json=payload["site"]))
+    await session.merge(
+        SiteSetting(site_id=BLOG_SITE_ID, content_json=_blog_settings(payload["site"]))
+    )
     await session.commit()
 
     return {
+        "sites": 2,
         "media": 3,
         "tags": len(tags),
         "posts": posts_count,
         "projects": projects_count,
         "landing_sections": len(sections),
-        "site_settings": 1,
+        "site_settings": 2,
         "users": 1,
     }
 

@@ -2,8 +2,14 @@ import { Suspense, useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../lib/auth";
+import { useProduct } from "../lib/product";
 import { bypassAllBlockers, hasDirtyEditor } from "../lib/unsaved";
 import { Spinner } from "./ui";
+
+const products = [
+  { slug: "landing", label: "Landing" },
+  { slug: "blog", label: "Blog" },
+] as const;
 
 const groups: Array<{ label: string; links: Array<{ to: string; label: string }> }> = [
   {
@@ -53,7 +59,7 @@ function linkClass(active: boolean, mobile = false): string {
 
 function Brand() {
   return (
-    <div className="px-5 py-6">
+    <div className="px-5 pb-4 pt-6">
       <p className="font-display text-3xl leading-none tracking-tight text-bone">
         Ryoko<span className="text-red">.</span>
       </p>
@@ -62,8 +68,38 @@ function Brand() {
   );
 }
 
+function SiteSwitch() {
+  const { site, setSite } = useProduct();
+  return (
+    <div>
+      <p className="label-mono mb-2 text-faint">Producto</p>
+      <div className="grid grid-cols-2 gap-1" role="group" aria-label="Producto activo">
+        {products.map((product) => {
+          const active = product.slug === site;
+          return (
+            <button
+              key={product.slug}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setSite(product.slug)}
+              className={`border px-2 py-1.5 font-mono text-[11px] uppercase tracking-[0.06em] transition-colors ${
+                active
+                  ? "border-red bg-red/10 text-red-bright"
+                  : "border-line text-muted hover:border-line-strong hover:text-bone"
+              }`}
+            >
+              {product.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function Layout() {
   const { session, signOut } = useAuth();
+  const { site } = useProduct();
   const navigate = useNavigate();
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
@@ -112,6 +148,9 @@ export function Layout() {
       <div className="lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
         <aside className="hidden border-r border-line bg-surface lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
           <Brand />
+          <div className="px-5 pb-6">
+            <SiteSwitch />
+          </div>
           <nav
             aria-label="Navegación principal"
             className="flex-1 space-y-6 overflow-y-auto px-3 pb-6"
@@ -150,6 +189,9 @@ export function Layout() {
         </aside>
 
         <div className="min-w-0">
+          <div className="border-b border-line px-4 py-3 lg:hidden">
+            <SiteSwitch />
+          </div>
           <nav
             aria-label="Navegación principal móvil"
             className="flex gap-2 overflow-x-auto border-b border-line px-4 py-3 lg:hidden"
@@ -173,7 +215,7 @@ export function Layout() {
             className="mx-auto w-full max-w-6xl px-4 py-8 focus:outline-none sm:px-6 lg:px-10 lg:py-10"
           >
             <Suspense fallback={<Spinner label="Cargando…" />}>
-              <Outlet />
+              <Outlet key={site} />
             </Suspense>
           </main>
         </div>

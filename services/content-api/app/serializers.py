@@ -88,7 +88,12 @@ def seo_read(post_or_project: Any) -> Seo:
     )
 
 
-async def tag_counts(session: AsyncSession, *, published_only: bool = True) -> dict[uuid.UUID, int]:
+async def tag_counts(
+    session: AsyncSession,
+    *,
+    published_only: bool = True,
+    site_id: uuid.UUID | None = None,
+) -> dict[uuid.UUID, int]:
     from app.models import Post, post_tags
 
     stmt = (
@@ -98,6 +103,8 @@ async def tag_counts(session: AsyncSession, *, published_only: bool = True) -> d
     )
     if published_only:
         stmt = stmt.where(Post.publish_status == "published")
+    if site_id is not None:
+        stmt = stmt.where(Post.site_id == site_id)
     rows = (await session.execute(stmt)).all()
     return {row[0]: int(row[1]) for row in rows}
 

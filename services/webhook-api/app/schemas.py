@@ -23,6 +23,7 @@ class EventEnvelope(BaseModel):
     type: str = Field(min_length=1, max_length=80)
     occurred_at: datetime
     api_version: Literal["v1"]
+    site: str | None = Field(default=None, max_length=60)
     data: dict[str, Any]
     metadata: dict[str, Any] = Field(default_factory=dict)
 
@@ -31,6 +32,7 @@ class EventRead(BaseModel):
     id: UUID
     event_id: UUID
     type: str
+    site: str | None = None
     status: str
     attempts: int
     last_error: str | None

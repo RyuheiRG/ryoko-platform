@@ -12,6 +12,7 @@ import { createRoot } from "react-dom/client";
 
 import { App } from "./App";
 import { AuthProvider } from "./lib/auth";
+import { ProductProvider } from "./lib/product";
 import { ToastProvider } from "./lib/toast";
 
 const queryClient = new QueryClient({
@@ -33,9 +34,11 @@ createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <ToastProvider>
-          <App />
-        </ToastProvider>
+        <ProductProvider>
+          <ToastProvider>
+            <App />
+          </ToastProvider>
+        </ProductProvider>
       </AuthProvider>
     </QueryClientProvider>
   </StrictMode>,

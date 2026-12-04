@@ -21,6 +21,7 @@ from app.schemas import (
     TagUpdate,
 )
 from app.services import media as media_service
+from app.services import sites as site_service
 from app.services import taxonomy as taxonomy_service
 from ryoko_common.errors import ProblemException
 from ryoko_common.pagination import page_meta
@@ -28,16 +29,33 @@ from ryoko_common.pagination import page_meta
 router = APIRouter(prefix="/v1/admin", tags=["admin:catalog"])
 
 
+@router.get("/sites")
+async def list_sites(session: DbSession, _user: CurrentUser) -> dict[str, Any]:
+    items = await site_service.list_sites(session, active_only=False)
+    return {"data": [site_service.site_read(site).model_dump(mode="json") for site in items]}
+
+
 @router.get("/tags")
-async def list_tags(session: DbSession, _user: CurrentUser) -> dict[str, Any]:
-    tags = await taxonomy_service.list_tags(session, published_only=False)
+async def list_tags(
+    session: DbSession, _user: CurrentUser, site: str | None = None
+) -> dict[str, Any]:
+    site_row = await site_service.resolve_site(session, site, resource="tags")
+    tags = await taxonomy_service.list_tags(session, site_id=site_row.id, published_only=False)
     return {"data": [tag.model_dump(mode="json") for tag in tags]}
 
 
 @router.post("/tags", status_code=status.HTTP_201_CREATED)
-async def create_tag(payload: TagCreate, session: DbSession, user: CurrentUser) -> dict[str, Any]:
+async def create_tag(
+    payload: TagCreate,
+    session: DbSession,
+    user: CurrentUser,
+    site: str | None = None,
+) -> dict[str, Any]:
+    site_row = await site_service.resolve_site(session, site, resource="tags")
     tag = await taxonomy_service.create_tag(
         session,
+        site_id=site_row.id,
+        site_slug=site_row.slug,
         name=payload.name,
         slug=payload.slug,
         description=payload.description,
@@ -48,8 +66,13 @@ async def create_tag(payload: TagCreate, session: DbSession, user: CurrentUser) 
 
 @router.patch("/tags/{tag_id}")
 async def update_tag(
-    tag_id: uuid.UUID, payload: TagUpdate, session: DbSession, user: CurrentUser
+    tag_id: uuid.UUID,
+    payload: TagUpdate,
+    session: DbSession,
+    user: CurrentUser,
+    site: str | None = None,
 ) -> dict[str, Any]:
+    site_row = await site_service.get_site(session, site) if site else None
     tag = await taxonomy_service.update_tag(
         session,
         tag_id,
@@ -57,75 +80,144 @@ async def update_tag(
         slug=payload.slug,
         description=payload.description,
         actor=user,
+        site_id=site_row.id if site_row else None,
     )
     return {"data": tag.model_dump(mode="json")}
 
 
 @router.delete("/tags/{tag_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_tag(tag_id: uuid.UUID, session: DbSession, user: CurrentUser) -> None:
-    await taxonomy_service.delete_tag(session, tag_id, user)
+async def delete_tag(
+    tag_id: uuid.UUID,
+    session: DbSession,
+    user: CurrentUser,
+    site: str | None = None,
+) -> None:
+    site_row = await site_service.get_site(session, site) if site else None
+    await taxonomy_service.delete_tag(
+        session, tag_id, user, site_id=site_row.id if site_row else None
+    )
 
 
 @router.get("/landing")
-async def get_landing(session: DbSession, _user: CurrentUser) -> dict[str, Any]:
-    landing = await taxonomy_service.get_landing(session)
+async def get_landing(
+    session: DbSession, _user: CurrentUser, site: str | None = None
+) -> dict[str, Any]:
+    site_row = await site_service.resolve_site(session, site, resource="landing")
+    landing = await taxonomy_service.get_landing(session, site_row.id)
     return {"data": landing.model_dump(mode="json")}
 
 
 @router.put("/landing")
-async def put_landing(payload: Landing, session: DbSession, user: CurrentUser) -> dict[str, Any]:
-    landing = await taxonomy_service.put_landing(session, payload, user)
+async def put_landing(
+    payload: Landing,
+    session: DbSession,
+    user: CurrentUser,
+    site: str | None = None,
+) -> dict[str, Any]:
+    site_row = await site_service.resolve_site(session, site, resource="landing")
+    landing = await taxonomy_service.put_landing(
+        session, site_row.id, site_row.slug, payload, user
+    )
     return {"data": landing.model_dump(mode="json")}
 
 
 @router.patch("/landing/{section}")
 async def patch_landing(
-    section: str, payload: dict[str, Any], session: DbSession, user: CurrentUser
+    section: str,
+    payload: dict[str, Any],
+    session: DbSession,
+    user: CurrentUser,
+    site: str | None = None,
 ) -> dict[str, Any]:
-    landing = await taxonomy_service.patch_landing_section(session, section, payload, user)
+    site_row = await site_service.resolve_site(session, site, resource="landing")
+    landing = await taxonomy_service.patch_landing_section(
+        session, site_row.id, site_row.slug, section, payload, user
+    )
     return {"data": landing.model_dump(mode="json")}
 
 
 @router.get("/settings")
-async def get_settings(session: DbSession, _user: CurrentUser) -> dict[str, Any]:
-    settings_doc = await taxonomy_service.get_settings(session)
+async def get_settings(
+    session: DbSession, _user: CurrentUser, site: str | None = None
+) -> dict[str, Any]:
+    site_row = await site_service.resolve_site(session, site, resource="settings")
+    settings_doc = await taxonomy_service.get_settings(session, site_row.id)
     return {"data": settings_doc.model_dump(mode="json")}
 
 
 @router.put("/settings")
 async def put_settings(
-    payload: SiteSettings, session: DbSession, user: CurrentUser
+    payload: SiteSettings,
+    session: DbSession,
+    user: CurrentUser,
+    site: str | None = None,
 ) -> dict[str, Any]:
-    settings_doc = await taxonomy_service.put_settings(session, payload, user)
+    site_row = await site_service.resolve_site(session, site, resource="settings")
+    settings_doc = await taxonomy_service.put_settings(
+        session, site_row.id, site_row.slug, payload, user
+    )
     return {"data": settings_doc.model_dump(mode="json")}
 
 
 @router.patch("/settings")
 async def patch_settings(
-    payload: SettingsPatch, session: DbSession, user: CurrentUser
+    payload: SettingsPatch,
+    session: DbSession,
+    user: CurrentUser,
+    site: str | None = None,
 ) -> dict[str, Any]:
+    site_row = await site_service.resolve_site(session, site, resource="settings")
     patch = payload.model_dump(exclude_unset=True)
-    settings_doc = await taxonomy_service.patch_settings(session, patch, user)
+    settings_doc = await taxonomy_service.patch_settings(
+        session, site_row.id, site_row.slug, patch, user
+    )
     return {"data": settings_doc.model_dump(mode="json")}
 
 
 @router.get("/redirects")
-async def list_redirects(session: DbSession, _user: CurrentUser) -> dict[str, Any]:
-    redirects = await taxonomy_service.list_redirects(session)
+async def list_redirects(
+    session: DbSession, _user: CurrentUser, site: str | None = None
+) -> dict[str, Any]:
+    site_row = await site_service.get_site(session, site) if site else None
+    redirects = await taxonomy_service.list_redirects(
+        session, site_id=site_row.id if site_row else None
+    )
     return {"data": [item.model_dump(mode="json") for item in redirects]}
+
+
+def _redirect_site_slug(payload: RedirectCreate) -> str:
+    return "blog" if payload.from_path.startswith("/blog/") else "landing"
 
 
 @router.post("/redirects", status_code=status.HTTP_201_CREATED)
 async def create_redirect(
-    payload: RedirectCreate, session: DbSession, user: CurrentUser
+    payload: RedirectCreate,
+    session: DbSession,
+    user: CurrentUser,
+    site: str | None = None,
 ) -> dict[str, Any]:
-    redirect = await taxonomy_service.create_redirect(session, payload, user)
+    site_row = await site_service.get_site(session, site or _redirect_site_slug(payload))
+    redirect = await taxonomy_service.create_redirect(
+        session,
+        payload,
+        user,
+        site_id=site_row.id,
+        site_slug=site_row.slug,
+    )
     return {"data": redirect.model_dump(mode="json")}
 
 
 @router.delete("/redirects/{redirect_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_redirect(redirect_id: uuid.UUID, session: DbSession, _user: CurrentUser) -> None:
-    await taxonomy_service.delete_redirect(session, redirect_id)
+async def delete_redirect(
+    redirect_id: uuid.UUID,
+    session: DbSession,
+    _user: CurrentUser,
+    site: str | None = None,
+) -> None:
+    site_row = await site_service.get_site(session, site) if site else None
+    await taxonomy_service.delete_redirect(
+        session, redirect_id, site_id=site_row.id if site_row else None
+    )
 
 
 async def _read_upload(file: UploadFile, max_bytes: int) -> bytes:

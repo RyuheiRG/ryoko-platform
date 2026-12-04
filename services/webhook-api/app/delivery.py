@@ -40,25 +40,41 @@ def timestamp_is_fresh(timestamp: str, *, now: float | None = None) -> bool:
     return abs(current - value) <= settings.timestamp_tolerance_seconds
 
 
-async def _try_targets(payload: bytes) -> tuple[bool, int | None, str | None, int]:
-    targets: list[str] = []
+def _targets_for(site: str | None) -> list[tuple[str, dict[str, str]]]:
+    base_headers = {
+        "Content-Type": "application/json",
+        "X-Ryoko-Delivery": "webhook-api",
+    }
+    targets: list[tuple[str, dict[str, str]]] = []
     if settings.n8n_webhook_url:
-        targets.append(settings.n8n_webhook_url)
-    if settings.vercel_deploy_hook_url:
-        targets.append(settings.vercel_deploy_hook_url)
+        headers = dict(base_headers)
+        if settings.n8n_shared_secret:
+            headers["X-Ryoko-Shared-Secret"] = settings.n8n_shared_secret.get_secret_value()
+        targets.append((settings.n8n_webhook_url, headers))
+
+    hook: str | None = None
+    if site == "landing":
+        hook = settings.landing_deploy_hook_url
+    elif site == "blog":
+        hook = settings.blog_deploy_hook_url
+    # Legacy/fallback: a single hook used when the site-specific one is missing.
+    hook = hook or settings.vercel_deploy_hook_url
+    if hook:
+        targets.append((hook, dict(base_headers)))
+    return targets
+
+
+async def _try_targets(
+    payload: bytes, site: str | None = None
+) -> tuple[bool, int | None, str | None, int]:
+    targets = _targets_for(site)
     if not targets:
         return True, None, "sin destino configurado (modo local)", 0
 
     started = time.perf_counter()
     last_code: int | None = None
     last_error: str | None = None
-    for index, target in enumerate(targets):
-        headers = {
-            "Content-Type": "application/json",
-            "X-Ryoko-Delivery": "webhook-api",
-        }
-        if index == 0 and settings.n8n_shared_secret and settings.n8n_webhook_url:
-            headers["X-Ryoko-Shared-Secret"] = settings.n8n_shared_secret.get_secret_value()
+    for target, headers in targets:
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
                 response = await client.post(target, content=payload, headers=headers)
@@ -112,7 +128,7 @@ async def deliver_event(session: AsyncSession, event: WebhookEvent) -> WebhookEv
         "utf-8"
     )
     event.attempts += 1
-    ok, status_code, error, duration_ms = await _try_targets(payload)
+    ok, status_code, error, duration_ms = await _try_targets(payload, event.site)
     session.add(
         WebhookAttempt(
             webhook_event_id=event.id,
@@ -204,6 +220,7 @@ def envelope_for_delivery(event: WebhookEvent) -> dict[str, Any]:
     return {
         "event_id": str(event.event_id),
         "type": event.event_type,
+        "site": event.site,
         "payload": event.payload_json,
         "received_at": iso_utc(ensure_utc(event.received_at)),
     }
