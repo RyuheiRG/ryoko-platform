@@ -257,7 +257,7 @@ async def create_post(
     post.author = user
     post.cover = cover
     post.tags = tags
-    await _apply_create_seo(post, payload.seo)
+    _apply_create_seo(post, payload.seo)
     if payload.publish_status == PublishStatus.published:
         _validate_for_publish(post)
         post.published_at = utc_now()
