@@ -53,6 +53,15 @@ class PostType(StrEnum):
     note = "note"
 
 
+class SiteRead(BaseModel):
+    id: UUID
+    slug: str
+    name: str
+    public_url: str
+    preview_url: str | None = None
+    is_active: bool
+
+
 class Link(BaseModel):
     label: str
     href: str

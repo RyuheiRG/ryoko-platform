@@ -132,6 +132,7 @@ async def receive_event(
         id=uuid.uuid4(),
         event_id=envelope.event_id,
         event_type=envelope.type,
+        site=envelope.site,
         payload_json=raw,
         status="queued",
         attempts=0,
@@ -166,12 +167,15 @@ async def list_events(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     status_filter: Annotated[str | None, Query(alias="status")] = None,
     type_filter: Annotated[str | None, Query(alias="type")] = None,
+    site_filter: Annotated[str | None, Query(alias="site")] = None,
 ) -> dict[str, Any]:
     filters = []
     if status_filter:
         filters.append(WebhookEvent.status == status_filter)
     if type_filter:
         filters.append(WebhookEvent.event_type == type_filter)
+    if site_filter:
+        filters.append(WebhookEvent.site == site_filter)
     total = int(await session.scalar(select(func.count(WebhookEvent.id)).where(*filters)) or 0)
     meta = page_meta(page=page, limit=limit, total=total)
     rows = (

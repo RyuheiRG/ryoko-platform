@@ -19,6 +19,7 @@ def event_read(event: WebhookEvent) -> EventRead:
         id=event.id,
         event_id=event.event_id,
         type=event.event_type,
+        site=event.site,
         status=event.status,
         attempts=event.attempts,
         last_error=event.last_error,

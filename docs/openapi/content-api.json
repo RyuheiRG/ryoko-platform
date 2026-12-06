@@ -258,13 +258,13 @@
         }
       }
     },
-    "/v1/public/site": {
+    "/v1/public/sites": {
       "get": {
         "tags": [
           "public"
         ],
-        "summary": "Site",
-        "operationId": "site_v1_public_site_get",
+        "summary": "List Sites",
+        "operationId": "list_sites_v1_public_sites_get",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -273,7 +273,664 @@
                 "schema": {
                   "additionalProperties": true,
                   "type": "object",
-                  "title": "Response Site V1 Public Site Get"
+                  "title": "Response List Sites V1 Public Sites Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/sites/{site_slug}/site": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Site Settings",
+        "operationId": "site_settings_v1_public_sites__site_slug__site_get",
+        "parameters": [
+          {
+            "name": "site_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Site Settings V1 Public Sites  Site Slug  Site Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/sites/{site_slug}/landing": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Site Landing",
+        "operationId": "site_landing_v1_public_sites__site_slug__landing_get",
+        "parameters": [
+          {
+            "name": "site_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Site Landing V1 Public Sites  Site Slug  Landing Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/sites/{site_slug}/posts": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Site Posts",
+        "operationId": "site_posts_v1_public_sites__site_slug__posts_get",
+        "parameters": [
+          {
+            "name": "site_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Slug"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tag"
+            }
+          },
+          {
+            "name": "featured",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Featured"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "-published_at",
+              "title": "Sort"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Site Posts V1 Public Sites  Site Slug  Posts Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/sites/{site_slug}/posts/{slug}/related": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Site Related",
+        "operationId": "site_related_v1_public_sites__site_slug__posts__slug__related_get",
+        "parameters": [
+          {
+            "name": "site_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Slug"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 6,
+              "minimum": 1,
+              "default": 3,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Site Related V1 Public Sites  Site Slug  Posts  Slug  Related Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/sites/{site_slug}/posts/{slug}": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Site Post",
+        "operationId": "site_post_v1_public_sites__site_slug__posts__slug__get",
+        "parameters": [
+          {
+            "name": "site_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Slug"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Site Post V1 Public Sites  Site Slug  Posts  Slug  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/sites/{site_slug}/projects": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Site Projects",
+        "operationId": "site_projects_v1_public_sites__site_slug__projects_get",
+        "parameters": [
+          {
+            "name": "site_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Slug"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "featured",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Featured"
+            }
+          },
+          {
+            "name": "stack",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stack"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "sort_order",
+              "title": "Sort"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Site Projects V1 Public Sites  Site Slug  Projects Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/sites/{site_slug}/projects/{slug}": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Site Project",
+        "operationId": "site_project_v1_public_sites__site_slug__projects__slug__get",
+        "parameters": [
+          {
+            "name": "site_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Slug"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Site Project V1 Public Sites  Site Slug  Projects  Slug  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/sites/{site_slug}/tags": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Site Tags",
+        "operationId": "site_tags_v1_public_sites__site_slug__tags_get",
+        "parameters": [
+          {
+            "name": "site_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Site Tags V1 Public Sites  Site Slug  Tags Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/sites/{site_slug}/tags/{slug}": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Site Tag",
+        "operationId": "site_tag_v1_public_sites__site_slug__tags__slug__get",
+        "parameters": [
+          {
+            "name": "site_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Slug"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Site Tag V1 Public Sites  Site Slug  Tags  Slug  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/sites/{site_slug}/redirects": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Site Redirects",
+        "operationId": "site_redirects_v1_public_sites__site_slug__redirects_get",
+        "parameters": [
+          {
+            "name": "site_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Site Redirects V1 Public Sites  Site Slug  Redirects Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/site": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Legacy Site",
+        "operationId": "legacy_site_v1_public_site_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Legacy Site V1 Public Site Get"
                 }
               }
             }
@@ -286,8 +943,8 @@
         "tags": [
           "public"
         ],
-        "summary": "Landing",
-        "operationId": "landing_v1_public_landing_get",
+        "summary": "Legacy Landing",
+        "operationId": "legacy_landing_v1_public_landing_get",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -296,7 +953,7 @@
                 "schema": {
                   "additionalProperties": true,
                   "type": "object",
-                  "title": "Response Landing V1 Public Landing Get"
+                  "title": "Response Legacy Landing V1 Public Landing Get"
                 }
               }
             }
@@ -309,8 +966,8 @@
         "tags": [
           "public"
         ],
-        "summary": "Posts",
-        "operationId": "posts_v1_public_posts_get",
+        "summary": "Legacy Posts",
+        "operationId": "legacy_posts_v1_public_posts_get",
         "parameters": [
           {
             "name": "page",
@@ -402,7 +1059,7 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": true,
-                  "title": "Response Posts V1 Public Posts Get"
+                  "title": "Response Legacy Posts V1 Public Posts Get"
                 }
               }
             }
@@ -425,8 +1082,8 @@
         "tags": [
           "public"
         ],
-        "summary": "Related",
-        "operationId": "related_v1_public_posts__slug__related_get",
+        "summary": "Legacy Related",
+        "operationId": "legacy_related_v1_public_posts__slug__related_get",
         "parameters": [
           {
             "name": "slug",
@@ -458,7 +1115,7 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": true,
-                  "title": "Response Related V1 Public Posts  Slug  Related Get"
+                  "title": "Response Legacy Related V1 Public Posts  Slug  Related Get"
                 }
               }
             }
@@ -481,8 +1138,8 @@
         "tags": [
           "public"
         ],
-        "summary": "Post",
-        "operationId": "post_v1_public_posts__slug__get",
+        "summary": "Legacy Post",
+        "operationId": "legacy_post_v1_public_posts__slug__get",
         "parameters": [
           {
             "name": "slug",
@@ -502,7 +1159,7 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": true,
-                  "title": "Response Post V1 Public Posts  Slug  Get"
+                  "title": "Response Legacy Post V1 Public Posts  Slug  Get"
                 }
               }
             }
@@ -525,8 +1182,8 @@
         "tags": [
           "public"
         ],
-        "summary": "Projects",
-        "operationId": "projects_v1_public_projects_get",
+        "summary": "Legacy Projects",
+        "operationId": "legacy_projects_v1_public_projects_get",
         "parameters": [
           {
             "name": "page",
@@ -602,7 +1259,7 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": true,
-                  "title": "Response Projects V1 Public Projects Get"
+                  "title": "Response Legacy Projects V1 Public Projects Get"
                 }
               }
             }
@@ -625,8 +1282,8 @@
         "tags": [
           "public"
         ],
-        "summary": "Project",
-        "operationId": "project_v1_public_projects__slug__get",
+        "summary": "Legacy Project",
+        "operationId": "legacy_project_v1_public_projects__slug__get",
         "parameters": [
           {
             "name": "slug",
@@ -646,7 +1303,7 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": true,
-                  "title": "Response Project V1 Public Projects  Slug  Get"
+                  "title": "Response Legacy Project V1 Public Projects  Slug  Get"
                 }
               }
             }
@@ -669,8 +1326,8 @@
         "tags": [
           "public"
         ],
-        "summary": "Tags",
-        "operationId": "tags_v1_public_tags_get",
+        "summary": "Legacy Tags",
+        "operationId": "legacy_tags_v1_public_tags_get",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -679,7 +1336,7 @@
                 "schema": {
                   "additionalProperties": true,
                   "type": "object",
-                  "title": "Response Tags V1 Public Tags Get"
+                  "title": "Response Legacy Tags V1 Public Tags Get"
                 }
               }
             }
@@ -692,8 +1349,8 @@
         "tags": [
           "public"
         ],
-        "summary": "Tag",
-        "operationId": "tag_v1_public_tags__slug__get",
+        "summary": "Legacy Tag",
+        "operationId": "legacy_tag_v1_public_tags__slug__get",
         "parameters": [
           {
             "name": "slug",
@@ -713,7 +1370,7 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": true,
-                  "title": "Response Tag V1 Public Tags  Slug  Get"
+                  "title": "Response Legacy Tag V1 Public Tags  Slug  Get"
                 }
               }
             }
@@ -736,8 +1393,8 @@
         "tags": [
           "public"
         ],
-        "summary": "Redirects",
-        "operationId": "redirects_v1_public_redirects_get",
+        "summary": "Legacy Redirects",
+        "operationId": "legacy_redirects_v1_public_redirects_get",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -746,7 +1403,7 @@
                 "schema": {
                   "additionalProperties": true,
                   "type": "object",
-                  "title": "Response Redirects V1 Public Redirects Get"
+                  "title": "Response Legacy Redirects V1 Public Redirects Get"
                 }
               }
             }
@@ -767,6 +1424,22 @@
           }
         ],
         "parameters": [
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
+          },
           {
             "name": "page",
             "in": "query",
@@ -885,6 +1558,24 @@
             "OAuth2PasswordBearer": []
           }
         ],
+        "parameters": [
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -943,6 +1634,22 @@
               "format": "uuid",
               "title": "Post Id"
             }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
           }
         ],
         "responses": {
@@ -990,6 +1697,22 @@
               "type": "string",
               "format": "uuid",
               "title": "Post Id"
+            }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
             }
           }
         ],
@@ -1049,6 +1772,22 @@
               "format": "uuid",
               "title": "Post Id"
             }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
           }
         ],
         "responses": {
@@ -1089,6 +1828,22 @@
               "type": "string",
               "format": "uuid",
               "title": "Post Id"
+            }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
             }
           }
         ],
@@ -1157,6 +1912,22 @@
               "format": "uuid",
               "title": "Post Id"
             }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
           }
         ],
         "responses": {
@@ -1206,6 +1977,22 @@
               "type": "string",
               "format": "uuid",
               "title": "Post Id"
+            }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
             }
           }
         ],
@@ -1265,6 +2052,22 @@
               "format": "uuid",
               "title": "Post Id"
             }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
           }
         ],
         "responses": {
@@ -1314,6 +2117,22 @@
               "type": "string",
               "format": "uuid",
               "title": "Post Id"
+            }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
             }
           }
         ],
@@ -1365,6 +2184,22 @@
               "format": "uuid",
               "title": "Post Id"
             }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
           }
         ],
         "responses": {
@@ -1406,6 +2241,22 @@
           }
         ],
         "parameters": [
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
+          },
           {
             "name": "page",
             "in": "query",
@@ -1524,6 +2375,24 @@
             "OAuth2PasswordBearer": []
           }
         ],
+        "parameters": [
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1582,6 +2451,22 @@
               "format": "uuid",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
           }
         ],
         "responses": {
@@ -1629,6 +2514,22 @@
               "type": "string",
               "format": "uuid",
               "title": "Project Id"
+            }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
             }
           }
         ],
@@ -1688,6 +2589,22 @@
               "format": "uuid",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
           }
         ],
         "responses": {
@@ -1728,6 +2645,22 @@
               "type": "string",
               "format": "uuid",
               "title": "Project Id"
+            }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
             }
           }
         ],
@@ -1779,6 +2712,22 @@
               "format": "uuid",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
           }
         ],
         "responses": {
@@ -1829,6 +2778,22 @@
               "format": "uuid",
               "title": "Project Id"
             }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
           }
         ],
         "requestBody": {
@@ -1867,13 +2832,13 @@
         }
       }
     },
-    "/v1/admin/tags": {
+    "/v1/admin/sites": {
       "get": {
         "tags": [
           "admin:catalog"
         ],
-        "summary": "List Tags",
-        "operationId": "list_tags_v1_admin_tags_get",
+        "summary": "List Sites",
+        "operationId": "list_sites_v1_admin_sites_get",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1882,7 +2847,7 @@
                 "schema": {
                   "additionalProperties": true,
                   "type": "object",
-                  "title": "Response List Tags V1 Admin Tags Get"
+                  "title": "Response List Sites V1 Admin Sites Get"
                 }
               }
             }
@@ -1893,6 +2858,62 @@
             "OAuth2PasswordBearer": []
           }
         ]
+      }
+    },
+    "/v1/admin/tags": {
+      "get": {
+        "tags": [
+          "admin:catalog"
+        ],
+        "summary": "List Tags",
+        "operationId": "list_tags_v1_admin_tags_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Tags V1 Admin Tags Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       },
       "post": {
         "tags": [
@@ -1900,15 +2921,38 @@
         ],
         "summary": "Create Tag",
         "operationId": "create_tag_v1_admin_tags_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TagCreate"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -1916,8 +2960,8 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Create Tag V1 Admin Tags Post"
                 }
               }
@@ -1933,12 +2977,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ]
+        }
       }
     },
     "/v1/admin/tags/{tag_id}": {
@@ -1962,6 +3001,22 @@
               "type": "string",
               "format": "uuid",
               "title": "Tag Id"
+            }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
             }
           }
         ],
@@ -2021,6 +3076,22 @@
               "format": "uuid",
               "title": "Tag Id"
             }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
           }
         ],
         "responses": {
@@ -2047,25 +3118,53 @@
         ],
         "summary": "Get Landing",
         "operationId": "get_landing_v1_admin_landing_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Get Landing V1 Admin Landing Get"
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ]
+        }
       },
       "put": {
         "tags": [
@@ -2073,15 +3172,38 @@
         ],
         "summary": "Put Landing",
         "operationId": "put_landing_v1_admin_landing_put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Landing"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -2089,8 +3211,8 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Put Landing V1 Admin Landing Put"
                 }
               }
@@ -2106,12 +3228,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ]
+        }
       }
     },
     "/v1/admin/landing/{section}": {
@@ -2134,6 +3251,22 @@
             "schema": {
               "type": "string",
               "title": "Section"
+            }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
             }
           }
         ],
@@ -2182,25 +3315,53 @@
         ],
         "summary": "Get Settings",
         "operationId": "get_settings_v1_admin_settings_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Get Settings V1 Admin Settings Get"
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ]
+        }
       },
       "put": {
         "tags": [
@@ -2208,15 +3369,38 @@
         ],
         "summary": "Put Settings",
         "operationId": "put_settings_v1_admin_settings_put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SiteSettings"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -2224,8 +3408,8 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Put Settings V1 Admin Settings Put"
                 }
               }
@@ -2241,12 +3425,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ]
+        }
       },
       "patch": {
         "tags": [
@@ -2254,15 +3433,38 @@
         ],
         "summary": "Patch Settings",
         "operationId": "patch_settings_v1_admin_settings_patch",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SettingsPatch"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -2270,8 +3472,8 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Patch Settings V1 Admin Settings Patch"
                 }
               }
@@ -2287,12 +3489,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ]
+        }
       }
     },
     "/v1/admin/redirects": {
@@ -2302,25 +3499,53 @@
         ],
         "summary": "List Redirects",
         "operationId": "list_redirects_v1_admin_redirects_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response List Redirects V1 Admin Redirects Get"
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ]
+        }
       },
       "post": {
         "tags": [
@@ -2328,15 +3553,38 @@
         ],
         "summary": "Create Redirect",
         "operationId": "create_redirect_v1_admin_redirects_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RedirectCreate"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -2344,8 +3592,8 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Create Redirect V1 Admin Redirects Post"
                 }
               }
@@ -2361,12 +3609,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ]
+        }
       }
     },
     "/v1/admin/redirects/{redirect_id}": {
@@ -2390,6 +3633,22 @@
               "type": "string",
               "format": "uuid",
               "title": "Redirect Id"
+            }
+          },
+          {
+            "name": "site",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site"
             }
           }
         ],

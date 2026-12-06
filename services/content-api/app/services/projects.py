@@ -8,8 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.config import settings
-from app.models import Media, Project, ProjectMedia, User
+from app.models import Media, Project, ProjectMedia, Site, User
 from app.schemas import (
     AdminProject,
     ProjectCreate,
@@ -23,12 +22,15 @@ from ryoko_common.pagination import page_meta
 from ryoko_common.time import iso_utc, utc_now
 
 
-async def _load_project(session: AsyncSession, project_id: uuid.UUID) -> Project:
+async def _load_project(
+    session: AsyncSession, project_id: uuid.UUID, *, site_id: uuid.UUID | None = None
+) -> Project:
+    stmt = select(Project).where(Project.id == project_id)
+    if site_id is not None:
+        stmt = stmt.where(Project.site_id == site_id)
     project = (
         await session.execute(
-            select(Project)
-            .where(Project.id == project_id)
-            .options(selectinload(Project.gallery_items).joinedload(ProjectMedia.media))
+            stmt.options(selectinload(Project.gallery_items).joinedload(ProjectMedia.media))
         )
     ).scalar_one_or_none()
     if project is None:
@@ -37,13 +39,17 @@ async def _load_project(session: AsyncSession, project_id: uuid.UUID) -> Project
 
 
 async def _unique_slug(
-    session: AsyncSession, base: str, *, exclude_id: uuid.UUID | None = None
+    session: AsyncSession,
+    base: str,
+    *,
+    site_id: uuid.UUID,
+    exclude_id: uuid.UUID | None = None,
 ) -> str:
     root = slugify(base)
     candidate = root
     index = 2
     while True:
-        stmt = select(Project.id).where(Project.slug == candidate)
+        stmt = select(Project.id).where(Project.site_id == site_id, Project.slug == candidate)
         if exclude_id is not None:
             stmt = stmt.where(Project.id != exclude_id)
         if await session.scalar(stmt) is None:
@@ -103,13 +109,14 @@ def _validate_for_publish(project: Project) -> None:
         )
 
 
-def _event_data(project: Project, *, include_updated: bool) -> dict[str, Any]:
+def _event_data(project: Project, site: Site, *, include_updated: bool) -> dict[str, Any]:
     data: dict[str, Any] = {
         "project_id": str(project.id),
         "slug": project.slug,
         "publish_status": project.publish_status,
         "lifecycle_status": project.lifecycle_status,
-        "url": urljoin(settings.public_site_url.rstrip("/") + "/", f"proyectos/{project.slug}"),
+        "site": site.slug,
+        "url": urljoin(site.public_url.rstrip("/") + "/", f"proyectos/{project.slug}"),
     }
     if include_updated:
         data["updated_at"] = iso_utc(project.updated_at)
@@ -119,6 +126,7 @@ def _event_data(project: Project, *, include_updated: bool) -> dict[str, Any]:
 async def list_projects(
     session: AsyncSession,
     *,
+    site_id: uuid.UUID,
     page: int,
     limit: int,
     publish_status: str | None,
@@ -126,7 +134,7 @@ async def list_projects(
     featured: bool | None,
     sort: str,
 ) -> tuple[list[AdminProject], Any]:
-    filters = []
+    filters: list[Any] = [Project.site_id == site_id]
     if publish_status:
         filters.append(Project.publish_status == publish_status)
     if lifecycle_status:
@@ -163,19 +171,26 @@ async def list_projects(
     return [admin_project(project) for project in projects], meta
 
 
-async def get_admin_project(session: AsyncSession, project_id: uuid.UUID) -> AdminProject:
-    return admin_project(await _load_project(session, project_id))
+async def get_admin_project(
+    session: AsyncSession, project_id: uuid.UUID, *, site_id: uuid.UUID
+) -> AdminProject:
+    return admin_project(await _load_project(session, project_id, site_id=site_id))
 
 
 async def create_project(
-    session: AsyncSession, payload: ProjectCreate, user: User
+    session: AsyncSession, payload: ProjectCreate, user: User, site: Site
 ) -> tuple[AdminProject, uuid.UUID | None]:
-    slug = payload.slug or await _unique_slug(session, payload.title)
-    if await session.scalar(select(Project.id).where(Project.slug == slug)) is not None:
+    slug = payload.slug or await _unique_slug(session, payload.title, site_id=site.id)
+    if (
+        await session.scalar(
+            select(Project.id).where(Project.site_id == site.id, Project.slug == slug)
+        )
+        is not None
+    ):
         raise ProblemException(
             status=422,
             title="Validation error",
-            detail="Ya existe un proyecto con ese slug.",
+            detail="Ya existe un proyecto con ese slug en este sitio.",
             type_slug="validation",
             errors=[ProblemField(field="slug", code="unique", message="Slug duplicado.")],
         )
@@ -184,6 +199,7 @@ async def create_project(
     gallery = await _resolve_gallery(session, payload.gallery_media_ids)
     project = Project(
         id=uuid.uuid4(),
+        site_id=site.id,
         slug=slug,
         title=payload.title,
         summary=payload.summary,
@@ -214,19 +230,26 @@ async def create_project(
         project.published_at = utc_now()
     session.add(project)
     await session.commit()
-    project = await _load_project(session, project.id)
+    project = await _load_project(session, project.id, site_id=site.id)
     event_id = None
     if project.publish_status == "published":
         event_id = await emit_event(
-            "project.published", _event_data(project, include_updated=False), user.id
+            "project.published",
+            _event_data(project, site, include_updated=False),
+            user.id,
+            site=site.slug,
         )
     return admin_project(project), event_id
 
 
 async def update_project(
-    session: AsyncSession, project_id: uuid.UUID, payload: ProjectUpdate, user: User
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    payload: ProjectUpdate,
+    user: User,
+    site: Site,
 ) -> tuple[AdminProject, uuid.UUID | None]:
-    project = await _load_project(session, project_id)
+    project = await _load_project(session, project_id, site_id=site.id)
     was_published = project.publish_status == "published"
     old_slug = project.slug
     fields = payload.model_fields_set
@@ -249,12 +272,16 @@ async def update_project(
             setattr(project, field, getattr(payload, field))
     if "slug" in fields and payload.slug is not None and payload.slug != project.slug:
         if await session.scalar(
-            select(Project.id).where(Project.slug == payload.slug, Project.id != project.id)
+            select(Project.id).where(
+                Project.site_id == site.id,
+                Project.slug == payload.slug,
+                Project.id != project.id,
+            )
         ):
             raise ProblemException(
                 status=422,
                 title="Validation error",
-                detail="Ya existe un proyecto con ese slug.",
+                detail="Ya existe un proyecto con ese slug en este sitio.",
                 type_slug="validation",
                 errors=[ProblemField(field="slug", code="unique", message="Slug duplicado.")],
             )
@@ -290,76 +317,106 @@ async def update_project(
 
         from_path = f"/proyectos/{old_slug}"
         to_path = f"/proyectos/{project.slug}"
-        existing = await session.scalar(select(Redirect).where(Redirect.from_path == from_path))
+        existing = await session.scalar(
+            select(Redirect).where(
+                Redirect.site_id == site.id, Redirect.from_path == from_path
+            )
+        )
         if existing is None:
-            session.add(Redirect(from_path=from_path, to_path=to_path, status=301))
+            session.add(
+                Redirect(site_id=site.id, from_path=from_path, to_path=to_path, status=301)
+            )
             redirects_to_emit.append((from_path, to_path, 301))
 
     await session.commit()
-    project = await _load_project(session, project.id)
+    project = await _load_project(session, project.id, site_id=site.id)
     event_id = None
     if was_published and project.publish_status == "published":
         event_id = await emit_event(
-            "project.updated", _event_data(project, include_updated=True), user.id
+            "project.updated",
+            _event_data(project, site, include_updated=True),
+            user.id,
+            site=site.slug,
         )
         for from_path, to_path, status in redirects_to_emit:
             await emit_event(
                 "redirect.created",
                 {"from_path": from_path, "to_path": to_path, "status": status},
                 user.id,
+                site=site.slug,
             )
     return admin_project(project), event_id
 
 
 async def replace_gallery(
-    session: AsyncSession, project_id: uuid.UUID, media_ids: list[uuid.UUID], user: User
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    media_ids: list[uuid.UUID],
+    user: User,
+    site: Site,
 ) -> AdminProject:
-    project = await _load_project(session, project_id)
+    project = await _load_project(session, project_id, site_id=site.id)
     media = await _resolve_gallery(session, media_ids)
     _set_gallery(project, media)
     await session.commit()
-    project = await _load_project(session, project.id)
+    project = await _load_project(session, project.id, site_id=site.id)
     if project.publish_status == "published":
-        await emit_event("project.updated", _event_data(project, include_updated=True), user.id)
+        await emit_event(
+            "project.updated",
+            _event_data(project, site, include_updated=True),
+            user.id,
+            site=site.slug,
+        )
     return admin_project(project)
 
 
 async def publish_project(
-    session: AsyncSession, project_id: uuid.UUID, user: User
+    session: AsyncSession, project_id: uuid.UUID, user: User, site: Site
 ) -> tuple[AdminProject, uuid.UUID]:
-    project = await _load_project(session, project_id)
+    project = await _load_project(session, project_id, site_id=site.id)
     _validate_for_publish(project)
     project.publish_status = "published"
     project.published_at = project.published_at or utc_now()
     await session.commit()
-    project = await _load_project(session, project.id)
+    project = await _load_project(session, project.id, site_id=site.id)
     event_id = await emit_event(
-        "project.published", _event_data(project, include_updated=False), user.id
+        "project.published",
+        _event_data(project, site, include_updated=False),
+        user.id,
+        site=site.slug,
     )
     return admin_project(project), event_id
 
 
 async def unpublish_project(
-    session: AsyncSession, project_id: uuid.UUID, user: User
+    session: AsyncSession, project_id: uuid.UUID, user: User, site: Site
 ) -> AdminProject:
-    project = await _load_project(session, project_id)
+    project = await _load_project(session, project_id, site_id=site.id)
     was_published = project.publish_status == "published"
     project.publish_status = "draft"
     await session.commit()
-    project = await _load_project(session, project.id)
+    project = await _load_project(session, project.id, site_id=site.id)
     if was_published:
         await emit_event(
-            "project.unpublished", _event_data(project, include_updated=False), user.id
+            "project.unpublished",
+            _event_data(project, site, include_updated=False),
+            user.id,
+            site=site.slug,
         )
     return admin_project(project)
 
 
-async def archive_project(session: AsyncSession, project_id: uuid.UUID, user: User) -> None:
-    project = await _load_project(session, project_id)
+async def archive_project(
+    session: AsyncSession, project_id: uuid.UUID, user: User, site: Site
+) -> None:
+    project = await _load_project(session, project_id, site_id=site.id)
     was_published = project.publish_status == "published"
     project.publish_status = "archived"
     await session.commit()
     if was_published:
         await emit_event(
-            "project.unpublished", _event_data(project, include_updated=False), user.id
+            "project.unpublished",
+            _event_data(project, site, include_updated=False),
+            user.id,
+            site=site.slug,
         )

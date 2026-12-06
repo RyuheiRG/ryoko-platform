@@ -251,7 +251,8 @@
         "Validar antes de modelar ahorra horas de debugging.",
         "La interpretabilidad importa más que la accuracy en un contexto académico.",
         "Un pipeline claro se puede explicar; un notebook no."
-      ]
+      ],
+      "site": "landing"
     },
     {
       "id": "c1d2e3f4-2222-4222-8333-444455556666",
@@ -314,7 +315,8 @@
         "El k-anonimato es una decisión de diseño, no solo de criptografía.",
         "El historial local puede dar valor sin backend.",
         "La seguridad de una app también está en lo que no hace."
-      ]
+      ],
+      "site": "blog"
     },
     {
       "id": "c1d2e3f4-3333-4222-8333-444455556666",
@@ -379,7 +381,131 @@
         "La separación cliente-servidor se vuelve tangible cuando hay que desplegar.",
         "La seguridad de infraestructura no es opcional: RDS privado, security groups y secrets.",
         "Un monorepo ordena el trabajo en equipo, pero exige disciplina."
-      ]
+      ],
+      "site": "blog"
+    },
+    {
+      "id": "c1d2e3f4-4444-4222-8333-444455556666",
+      "slug": "event-manager-vite",
+      "title": "Event-Manager-Vite",
+      "summary": "Migré una app creada con CRA a Vite. Event Manager es una aplicación para la gestión de eventos, desarrollada en React con TypeScript. Permite agregar, visualizar y eliminar eventos con nombre, fecha, hora y descripción.",
+      "cover": null,
+      "stack": [
+        "React",
+        "TypeScript",
+        "Vite",
+        "Redux Toolkit",
+        "MUI",
+        "Formik",
+        "Yup"
+      ],
+      "year": 2026,
+      "updated_at": "2026-11-15T10:00:00Z",
+      "publish_status": "published",
+      "lifecycle_status": "live",
+      "featured": true,
+      "repo_url": "https://github.com/RyuheiRG/Event-Manager-Vite",
+      "demo_url": null,
+      "sort_order": 2,
+      "seo": {
+        "title": "Event-Manager-Vite - Case study",
+        "description": "Migración de CRA a Vite para una app de gestión de eventos en React, TypeScript y Redux Toolkit.",
+        "og_image": null,
+        "canonical_url": null,
+        "noindex": false
+      },
+      "case_study_md": "# Event-Manager-Vite\n\nAplicación de gestión de eventos migrada de Create React App a Vite.\n\n## Contexto\n\nEl proyecto nació como una app en React con TypeScript para registrar, listar y eliminar eventos. La migración a Vite reduce el tiempo de arranque y simplifica la configuración.\n\n## Stack\n\nReact, TypeScript, Vite, Redux Toolkit, MUI, Formik y Yup.\n\n## Resultado\n\nCRUD de eventos con formulario validado, estado global y una interfaz consistente.",
+      "gallery": [],
+      "github": null,
+      "role": "Desarrollo frontend",
+      "team": [
+        "Individual"
+      ],
+      "learnings": [
+        "Migrar de CRA a Vite simplifica el arranque y el build.",
+        "Formik y Yup mantienen los formularios predecibles."
+      ],
+      "site": "landing"
+    },
+    {
+      "id": "c1d2e3f4-5555-4222-8333-444455556666",
+      "slug": "api-rest-cyber-linkuei",
+      "title": "API-Rest-Cyber_LinKuei",
+      "summary": "API REST de los Cyber Lin Kuei construida con Node.js, TypeScript y Express.",
+      "cover": null,
+      "stack": [
+        "Node.js",
+        "TypeScript",
+        "Express.js"
+      ],
+      "year": 2026,
+      "updated_at": "2026-11-15T10:00:00Z",
+      "publish_status": "published",
+      "lifecycle_status": "live",
+      "featured": true,
+      "repo_url": "https://github.com/RyuheiRG/API-Rest-Cyber_LinKuei",
+      "demo_url": null,
+      "sort_order": 3,
+      "seo": {
+        "title": "API-Rest-Cyber_LinKuei - Case study",
+        "description": "API REST de los Cyber Lin Kuei con Node.js, TypeScript y Express.",
+        "og_image": null,
+        "canonical_url": null,
+        "noindex": false
+      },
+      "case_study_md": "# API-Rest-Cyber_LinKuei\n\nAPI REST para gestionar el contenido de los Cyber Lin Kuei.\n\n## Contexto\n\nEl proyecto expone endpoints para consultar y administrar información del universo Cyber Lin Kuei.\n\n## Stack\n\nNode.js, TypeScript y Express.\n\n## Resultado\n\nAPI REST con rutas tipadas y una estructura pensada para crecer.",
+      "gallery": [],
+      "github": null,
+      "role": "Desarrollo backend",
+      "team": [
+        "Individual"
+      ],
+      "learnings": [
+        "TypeScript en el backend mantiene los contratos claros."
+      ],
+      "site": "landing"
+    },
+    {
+      "id": "c1d2e3f4-6666-4222-8333-444455556666",
+      "slug": "frame-data-bayes",
+      "title": "Frame-Data-Bayes",
+      "summary": "Motor de análisis probabilístico y clasificación estadística que trata cada CSV como un entorno hostil.",
+      "cover": null,
+      "stack": [
+        "Python",
+        "Pandas",
+        "Scikit-Learn",
+        "Streamlit",
+        "Bayes"
+      ],
+      "year": 2026,
+      "updated_at": "2026-11-15T10:00:00Z",
+      "publish_status": "published",
+      "lifecycle_status": "live",
+      "featured": true,
+      "repo_url": "https://github.com/RyuheiRG/frame-data-bayes",
+      "demo_url": null,
+      "sort_order": 1,
+      "seo": {
+        "title": "Frame-Data-Bayes — Case study",
+        "description": "Validación de datos, detección de tipos e inferencia bayesiana para analizar CSV hostiles sin inventar métricas.",
+        "og_image": null,
+        "canonical_url": null,
+        "noindex": false
+      },
+      "case_study_md": "Los datasets académicos llegan como llegan: un CSV exportado de otro sistema, con columnas que nadie documentó y tipos que cambian entre filas. Frame-Data-Bayes existe para analizar esos archivos sin asumir que están limpios.\r\n\r\n## Contexto\r\n\r\nEl proyecto es un motor de análisis probabilístico y clasificación estadística. Combina validación de datos, detección automática de tipos, inferencia bayesiana y visualizaciones interactivas en Streamlit.\r\n\r\nEs individual y corre local. No hay demo pública porque el valor está en el pipeline, no en una URL.\r\n\r\n## Problema\r\n\r\nUn análisis estadístico confiable necesita datos confiables. Si el pipeline acepta cualquier columna como numérica, el modelo aprende ruido y las visualizaciones mienten con estilo.\r\n\r\nEl problema tenía tres partes:\r\n\r\n1. Validar la estructura del archivo antes de leerlo completo.\r\n2. Detectar el tipo real de cada columna sin intervención manual.\r\n3. Explicar el resultado del modelo, no solo mostrar una predicción.\r\n\r\n## Restricciones\r\n\r\n- Tiempo de una materia, no de un producto.\r\n- Stack académico: Python, Pandas, NumPy, Scikit-Learn, Streamlit.\r\n- Datasets pequeños y heterogéneos.\r\n- Sin backend ni base de datos.\r\n- La interfaz debía caber en una sola app.\r\n\r\n## Decisiones\r\n\r\n### 1. Validar antes de modelar\r\n\r\nLa ingesta revisa codificación, delimitador, columnas y filas. Si el archivo no cumple el mínimo, se detiene con un mensaje claro. Prefiero un error explícito a un `NaN` que se propaga hasta la matriz de confusión.\r\n\r\n### 2. Detectar tipos con reglas, no con fechas mágicas\r\n\r\nLa detección combina el tipo declarado por Pandas con una prueba de parseo. Una columna se considera temporal si más del 90% de sus valores se pueden interpretar como fecha. El umbral es conservador: evita convertir identificadores en fechas.\r\n\r\n### 3. Implementar Bayes explícitamente\r\n\r\nEl Teorema de Bayes se calcula paso a paso, no se importa como caja negra. Eso permite mostrar los términos en la UI y explicar por qué una probabilidad sube o baja.\r\n\r\n### 4. Usar Gaussian Naïve Bayes para clasificación\r\n\r\nPara anomalías, Gaussian Naïve Bayes ofrece un balance razonable entre simplicidad e interpretabilidad. La matriz de confusión se muestra completa, con falsos positivos incluidos.\r\n\r\n### 5. Visualizaciones antes que métricas\r\n\r\nEl panel prioriza histogramas, series temporales y matrices. Un número de accuracy sin contexto no dice nada; una distribución mal segmentada sí.\r\n\r\n## Arquitectura\r\n\r\n```text\r\nCSV\r\n │\r\n ▼\r\nValidación de integridad\r\n │\r\n ▼\r\nDetección de tipos ──► Limpieza\r\n │                      │\r\n ▼                      ▼\r\nEDA                 Bayes / Gaussian NB\r\n │                      │\r\n └──────► Visualización ◄┘\r\n```\r\n\r\nCada etapa es una función pura sobre un `DataFrame`. La UI solo orquesta: no contiene lógica de validación ni de cálculo.\r\n\r\n## Implementación\r\n\r\nEl panel de ingesta muestra el archivo, el número de filas y columnas, y los problemas detectados. El panel EDA permite filtrar por tipo de columna. El panel Bayes muestra la probabilidad previa, la verosimilitud y la posterior.\r\n\r\nLa parte más delicada fue la limpieza: eliminar filas vacías sin perder información válida, normalizar nombres de columnas y separar categóricas de numéricas sin convertir todo a texto.\r\n\r\n## Resultado\r\n\r\nFunciona con datasets pequeños y medianos. Detecta columnas numéricas, categóricas, temporales y binarias. Genera visualizaciones y clasificaciones explicables.\r\n\r\nLo que no hace:\r\n\r\n- No maneja archivos gigantes.\r\n- No tiene tests con datasets reales.\r\n- No persiste resultados entre sesiones.\r\n- No es una herramienta multiusuario.\r\n\r\n## Aprendizajes\r\n\r\n- Validar antes de modelar ahorra horas de debugging.\r\n- La interpretabilidad importa más que la accuracy en un contexto académico.\r\n- Un pipeline claro se puede explicar; un notebook no.\r\n\r\n## Qué haría diferente\r\n\r\n- Escribiría tests de integración con archivos sucios desde el primer día.\r\n- Separaría la UI del pipeline en paquetes desde el inicio.\r\n- Agregaría un modo de exportación de reportes para no depender de la sesión de Streamlit.\r\n",
+      "gallery": [],
+      "github": null,
+      "role": "Desarrollo, datos, UI",
+      "team": [
+        "Individual"
+      ],
+      "learnings": [
+        "Validar antes de modelar ahorra horas de debugging.",
+        "La interpretabilidad importa más que la accuracy en un contexto académico.",
+        "Un pipeline claro se puede explicar; un notebook no."
+      ],
+      "site": "blog"
     }
   ],
   "tags": [

@@ -17,6 +17,7 @@ def _envelope(event_id: str | None = None) -> dict[str, Any]:
         "type": "post.published",
         "occurred_at": "2026-11-18T12:00:00Z",
         "api_version": "v1",
+        "site": "blog",
         "data": {"post_id": str(uuid.uuid4()), "slug": "hola-mundo", "url": "https://example.com"},
         "metadata": {"actor_id": "00000000-0000-4000-8000-000000000002", "source": "content-api"},
     }
@@ -77,9 +78,19 @@ def test_ingest_is_authenticated_and_idempotent(
     assert len(matching) == 1
     assert matching[0]["status"] == "delivered"
     assert matching[0]["attempts"] == 1
+    assert matching[0]["site"] == "blog"
+
+    filtered = client.get(
+        "/v1/admin/events",
+        headers=admin_headers,
+        params={"site": "landing", "limit": 100},
+    )
+    assert filtered.status_code == 200
+    assert all(item["event_id"] != envelope["event_id"] for item in filtered.json()["data"])
 
     detail = client.get(f"/v1/admin/events/{envelope['event_id']}", headers=admin_headers)
     assert detail.status_code == 200
+    assert detail.json()["data"]["site"] == "blog"
     attempts_log = detail.json()["data"]["attempts_log"]
     assert len(attempts_log) == 1
     assert attempts_log[0]["attempt"] == 1
@@ -139,7 +150,9 @@ def test_retry_and_dead_letter(
     from app import delivery
     from app.config import settings
 
-    async def failing_delivery(payload: bytes) -> tuple[bool, int | None, str | None, int]:
+    async def failing_delivery(
+        payload: bytes, site: str | None = None
+    ) -> tuple[bool, int | None, str | None, int]:
         return False, 503, "simulated upstream failure", 10
 
     monkeypatch.setattr(delivery, "_try_targets", failing_delivery)
@@ -156,7 +169,9 @@ def test_retry_and_dead_letter(
     assert event["status"] == "dead_letter"
     assert event["last_error"] == "simulated upstream failure"
 
-    async def successful_delivery(payload: bytes) -> tuple[bool, int | None, str | None, int]:
+    async def successful_delivery(
+        payload: bytes, site: str | None = None
+    ) -> tuple[bool, int | None, str | None, int]:
         return True, 200, None, 5
 
     monkeypatch.setattr(delivery, "_try_targets", successful_delivery)
@@ -166,3 +181,21 @@ def test_retry_and_dead_letter(
     after = client.get(f"/v1/admin/events/{envelope['event_id']}", headers=admin_headers)
     assert after.json()["data"]["status"] == "delivered"
     assert len(after.json()["data"]["attempts_log"]) == 2
+
+
+def test_deploy_hooks_are_routed_per_site(monkeypatch: Any) -> None:
+    from app.config import settings
+    from app.delivery import _targets_for
+
+    monkeypatch.setattr(settings, "n8n_webhook_url", None)
+    monkeypatch.setattr(settings, "landing_deploy_hook_url", "https://hooks/landing")
+    monkeypatch.setattr(settings, "blog_deploy_hook_url", "https://hooks/blog")
+
+    assert [target for target, _ in _targets_for("landing")] == ["https://hooks/landing"]
+    assert [target for target, _ in _targets_for("blog")] == ["https://hooks/blog"]
+
+    # Without a site-specific hook, the legacy hook is still used.
+    monkeypatch.setattr(settings, "vercel_deploy_hook_url", "https://hooks/legacy")
+    monkeypatch.setattr(settings, "blog_deploy_hook_url", None)
+    assert [target for target, _ in _targets_for("blog")] == ["https://hooks/legacy"]
+    assert [target for target, _ in _targets_for(None)] == ["https://hooks/legacy"]

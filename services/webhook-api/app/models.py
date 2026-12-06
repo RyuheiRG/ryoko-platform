@@ -20,6 +20,7 @@ class WebhookEvent(Base):
     )
     event_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), unique=True, nullable=False)
     event_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    site: Mapped[str | None] = mapped_column(String(60), index=True)
     payload_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="queued")
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

@@ -1,5 +1,10 @@
 # CMS-HANDOFF.md — Brief para construir `ryoko-platform`
 
+> **Actualización multi-sitio:** el CMS ahora administra dos productos
+> independientes, `landing` y `blog`, con despliegues separados. Este brief
+> describe la fase inicial de un solo frontend; para rutas, variables y
+> comportamiento vigente usa [`docs/API-CONTRACT.md`](./API-CONTRACT.md).
+>
 > Handoff del frontend al agente que construirá el CMS.
 > Frontend validado en `dev-blog-ryoko@03f0597` (rama `main`, pnpm 12.6.0).
 > El contrato canónico vive en [`docs/API-CONTRACT.md`](./API-CONTRACT.md). Si algo no está ahí, no lo inventes: repórtalo.

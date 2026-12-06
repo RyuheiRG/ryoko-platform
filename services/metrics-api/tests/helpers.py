@@ -14,8 +14,8 @@ def fetch_row(event_id: str) -> dict[str, object]:
         connection = await asyncpg.connect(dsn)
         try:
             row = await connection.fetchrow(
-                "SELECT ip_hash, referrer, event_type, path, country FROM metrics_events"
-                " WHERE event_id = $1",
+                "SELECT ip_hash, referrer, event_type, path, country, site_id"
+                " FROM metrics_events WHERE event_id = $1",
                 event_id,
             )
         finally:

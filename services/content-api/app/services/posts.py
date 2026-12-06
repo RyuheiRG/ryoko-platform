@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.config import settings
-from app.models import Post, Tag, User
+from app.models import Post, Site, Tag, User
 from app.schemas import (
     AdminPost,
     PostCreate,
@@ -33,11 +33,14 @@ from ryoko_common.security import create_signed_token
 from ryoko_common.time import iso_utc, utc_now
 
 
-async def _load_post(session: AsyncSession, post_id: uuid.UUID) -> Post:
+async def _load_post(
+    session: AsyncSession, post_id: uuid.UUID, *, site_id: uuid.UUID | None = None
+) -> Post:
+    stmt = select(Post).where(Post.id == post_id)
+    if site_id is not None:
+        stmt = stmt.where(Post.site_id == site_id)
     post = (
-        await session.execute(
-            select(Post).where(Post.id == post_id).options(selectinload(Post.tags))
-        )
+        await session.execute(stmt.options(selectinload(Post.tags)))
     ).scalar_one_or_none()
     if post is None:
         raise ProblemException(status=404, title="Not found", detail="Post no encontrado.")
@@ -45,13 +48,17 @@ async def _load_post(session: AsyncSession, post_id: uuid.UUID) -> Post:
 
 
 async def _unique_slug(
-    session: AsyncSession, base: str, *, exclude_id: uuid.UUID | None = None
+    session: AsyncSession,
+    base: str,
+    *,
+    site_id: uuid.UUID,
+    exclude_id: uuid.UUID | None = None,
 ) -> str:
     root = slugify(base)
     candidate = root
     index = 2
     while True:
-        stmt = select(Post.id).where(Post.slug == candidate)
+        stmt = select(Post.id).where(Post.site_id == site_id, Post.slug == candidate)
         if exclude_id is not None:
             stmt = stmt.where(Post.id != exclude_id)
         if await session.scalar(stmt) is None:
@@ -60,23 +67,33 @@ async def _unique_slug(
         index += 1
 
 
-async def _resolve_tags(session: AsyncSession, tag_ids: list[uuid.UUID]) -> list[Tag]:
+async def _resolve_tags(
+    session: AsyncSession, tag_ids: list[uuid.UUID], *, site_id: uuid.UUID
+) -> list[Tag]:
     unique_ids = list(dict.fromkeys(tag_ids))
     if not unique_ids:
         return []
-    tags = (await session.execute(select(Tag).where(Tag.id.in_(unique_ids)))).scalars().all()
+    tags = (
+        (
+            await session.execute(
+                select(Tag).where(Tag.id.in_(unique_ids), Tag.site_id == site_id)
+            )
+        )
+        .scalars()
+        .all()
+    )
     if len(tags) != len(unique_ids):
         raise ProblemException(
             status=422,
             title="Validation error",
-            detail="Uno o más tags no existen.",
+            detail="Uno o más tags no existen en este sitio.",
             type_slug="validation",
             errors=[ProblemField(field="tag_ids", code="not_found", message="Tag inexistente.")],
         )
     return list(tags)
 
 
-async def _apply_create_seo(post: Post, seo: SeoInput) -> None:
+def _apply_create_seo(post: Post, seo: SeoInput) -> None:
     post.seo_title = seo.title
     post.seo_description = seo.description
     post.og_media_id = seo.og_image_id
@@ -129,12 +146,13 @@ def _validate_for_publish(post: Post) -> None:
         )
 
 
-def _post_event_data(post: Post, *, include_updated: bool) -> dict[str, Any]:
+def _post_event_data(post: Post, site: Site, *, include_updated: bool) -> dict[str, Any]:
     data: dict[str, Any] = {
         "post_id": str(post.id),
         "slug": post.slug,
         "publish_status": post.publish_status,
-        "url": urljoin(settings.public_site_url.rstrip("/") + "/", f"blog/{post.slug}"),
+        "site": site.slug,
+        "url": urljoin(site.public_url.rstrip("/") + "/", f"blog/{post.slug}"),
     }
     if include_updated:
         data["updated_at"] = iso_utc(post.updated_at)
@@ -146,6 +164,7 @@ def _post_event_data(post: Post, *, include_updated: bool) -> dict[str, Any]:
 async def list_posts(
     session: AsyncSession,
     *,
+    site_id: uuid.UUID,
     page: int,
     limit: int,
     publish_status: str | None,
@@ -153,7 +172,7 @@ async def list_posts(
     tag: str | None,
     sort: str,
 ) -> tuple[list[AdminPost], Any]:
-    filters = []
+    filters: list[Any] = [Post.site_id == site_id]
     if publish_status:
         filters.append(Post.publish_status == publish_status)
     if q:
@@ -189,32 +208,40 @@ async def list_posts(
         .unique()
         .all()
     )
-    counts = await tag_counts(session, published_only=False)
+    counts = await tag_counts(session, published_only=False, site_id=site_id)
     return [admin_post(post, counts) for post in posts], meta
 
 
-async def get_admin_post(session: AsyncSession, post_id: uuid.UUID) -> AdminPost:
-    post = await _load_post(session, post_id)
-    counts = await tag_counts(session, published_only=False)
+async def get_admin_post(
+    session: AsyncSession, post_id: uuid.UUID, *, site_id: uuid.UUID
+) -> AdminPost:
+    post = await _load_post(session, post_id, site_id=site_id)
+    counts = await tag_counts(session, published_only=False, site_id=site_id)
     return admin_post(post, counts)
 
 
 async def create_post(
-    session: AsyncSession, payload: PostCreate, user: User
+    session: AsyncSession, payload: PostCreate, user: User, site: Site
 ) -> tuple[AdminPost, uuid.UUID | None]:
-    slug = payload.slug or await _unique_slug(session, payload.title)
-    if await session.scalar(select(Post.id).where(Post.slug == slug)) is not None:
+    slug = payload.slug or await _unique_slug(session, payload.title, site_id=site.id)
+    if (
+        await session.scalar(
+            select(Post.id).where(Post.site_id == site.id, Post.slug == slug)
+        )
+        is not None
+    ):
         raise ProblemException(
             status=422,
             title="Validation error",
-            detail="Ya existe un post con ese slug.",
+            detail="Ya existe un post con ese slug en este sitio.",
             type_slug="validation",
             errors=[ProblemField(field="slug", code="unique", message="Slug duplicado.")],
         )
     cover = await ensure_media_exists(session, payload.cover_media_id)
     await ensure_media_exists(session, payload.seo.og_image_id)
-    tags = await _resolve_tags(session, payload.tag_ids)
+    tags = await _resolve_tags(session, payload.tag_ids, site_id=site.id)
     post = Post(
+        site_id=site.id,
         slug=slug,
         title=payload.title,
         excerpt=payload.excerpt,
@@ -230,27 +257,34 @@ async def create_post(
     post.author = user
     post.cover = cover
     post.tags = tags
-    await _apply_create_seo(post, payload.seo)
+    _apply_create_seo(post, payload.seo)
     if payload.publish_status == PublishStatus.published:
         _validate_for_publish(post)
         post.published_at = utc_now()
 
     session.add(post)
     await session.commit()
-    post = await _load_post(session, post.id)
-    counts = await tag_counts(session, published_only=False)
+    post = await _load_post(session, post.id, site_id=site.id)
+    counts = await tag_counts(session, published_only=False, site_id=site.id)
     event_id = None
     if post.publish_status == "published":
         event_id = await emit_event(
-            "post.published", _post_event_data(post, include_updated=False), user.id
+            "post.published",
+            _post_event_data(post, site, include_updated=False),
+            user.id,
+            site=site.slug,
         )
     return admin_post(post, counts), event_id
 
 
 async def update_post(
-    session: AsyncSession, post_id: uuid.UUID, payload: PostUpdate, user: User
+    session: AsyncSession,
+    post_id: uuid.UUID,
+    payload: PostUpdate,
+    user: User,
+    site: Site,
 ) -> tuple[AdminPost, uuid.UUID | None]:
-    post = await _load_post(session, post_id)
+    post = await _load_post(session, post_id, site_id=site.id)
     was_published = post.publish_status == "published"
     old_slug = post.slug
     fields = payload.model_fields_set
@@ -260,12 +294,16 @@ async def update_post(
     if "slug" in fields and payload.slug is not None:
         if payload.slug != post.slug:
             if await session.scalar(
-                select(Post.id).where(Post.slug == payload.slug, Post.id != post.id)
+                select(Post.id).where(
+                    Post.site_id == site.id,
+                    Post.slug == payload.slug,
+                    Post.id != post.id,
+                )
             ):
                 raise ProblemException(
                     status=422,
                     title="Validation error",
-                    detail="Ya existe un post con ese slug.",
+                    detail="Ya existe un post con ese slug en este sitio.",
                     type_slug="validation",
                     errors=[ProblemField(field="slug", code="unique", message="Slug duplicado.")],
                 )
@@ -283,7 +321,7 @@ async def update_post(
         post.cover_media_id = payload.cover_media_id
         post.cover = cover
     if "tag_ids" in fields and payload.tag_ids is not None:
-        post.tags = await _resolve_tags(session, payload.tag_ids)
+        post.tags = await _resolve_tags(session, payload.tag_ids, site_id=site.id)
     if "scheduled_at" in fields:
         post.scheduled_at = payload.scheduled_at
     if payload.seo is not None:
@@ -296,70 +334,107 @@ async def update_post(
 
         from_path = f"/blog/{old_slug}"
         to_path = f"/blog/{post.slug}"
-        existing = await session.scalar(select(Redirect).where(Redirect.from_path == from_path))
+        existing = await session.scalar(
+            select(Redirect).where(
+                Redirect.site_id == site.id, Redirect.from_path == from_path
+            )
+        )
         if existing is None:
-            session.add(Redirect(from_path=from_path, to_path=to_path, status=301))
+            session.add(
+                Redirect(site_id=site.id, from_path=from_path, to_path=to_path, status=301)
+            )
             redirects_to_emit.append((from_path, to_path, 301))
 
     await session.commit()
-    post = await _load_post(session, post.id)
-    counts = await tag_counts(session, published_only=False)
+    post = await _load_post(session, post.id, site_id=site.id)
+    counts = await tag_counts(session, published_only=False, site_id=site.id)
     event_id = None
     if was_published and post.publish_status == "published":
         event_id = await emit_event(
-            "post.updated", _post_event_data(post, include_updated=True), user.id
+            "post.updated",
+            _post_event_data(post, site, include_updated=True),
+            user.id,
+            site=site.slug,
         )
         for from_path, to_path, status in redirects_to_emit:
             await emit_event(
                 "redirect.created",
                 {"from_path": from_path, "to_path": to_path, "status": status},
                 user.id,
+                site=site.slug,
             )
     return admin_post(post, counts), event_id
 
 
 async def publish_post(
-    session: AsyncSession, post_id: uuid.UUID, user: User, published_at: Any = None
+    session: AsyncSession,
+    post_id: uuid.UUID,
+    user: User,
+    site: Site,
+    published_at: Any = None,
 ) -> tuple[AdminPost, uuid.UUID]:
-    post = await _load_post(session, post_id)
+    post = await _load_post(session, post_id, site_id=site.id)
     _validate_for_publish(post)
     post.publish_status = PublishStatus.published.value
     if post.published_at is None:
         post.published_at = published_at or utc_now()
     post.scheduled_at = None
     await session.commit()
-    post = await _load_post(session, post.id)
-    counts = await tag_counts(session, published_only=False)
+    post = await _load_post(session, post.id, site_id=site.id)
+    counts = await tag_counts(session, published_only=False, site_id=site.id)
     event_id = await emit_event(
-        "post.published", _post_event_data(post, include_updated=False), user.id
+        "post.published",
+        _post_event_data(post, site, include_updated=False),
+        user.id,
+        site=site.slug,
     )
     return admin_post(post, counts), event_id
 
 
-async def unpublish_post(session: AsyncSession, post_id: uuid.UUID, user: User) -> AdminPost:
-    post = await _load_post(session, post_id)
+async def unpublish_post(
+    session: AsyncSession, post_id: uuid.UUID, user: User, site: Site
+) -> AdminPost:
+    post = await _load_post(session, post_id, site_id=site.id)
     was_published = post.publish_status == "published"
     post.publish_status = PublishStatus.draft.value
     post.scheduled_at = None
     await session.commit()
-    post = await _load_post(session, post.id)
+    post = await _load_post(session, post.id, site_id=site.id)
     if was_published:
-        await emit_event("post.unpublished", _post_event_data(post, include_updated=False), user.id)
-    counts = await tag_counts(session, published_only=False)
+        await emit_event(
+            "post.unpublished",
+            _post_event_data(post, site, include_updated=False),
+            user.id,
+            site=site.slug,
+        )
+    counts = await tag_counts(session, published_only=False, site_id=site.id)
     return admin_post(post, counts)
 
 
-async def archive_post(session: AsyncSession, post_id: uuid.UUID, user: User) -> None:
-    post = await _load_post(session, post_id)
+async def archive_post(
+    session: AsyncSession, post_id: uuid.UUID, user: User, site: Site
+) -> None:
+    post = await _load_post(session, post_id, site_id=site.id)
     was_published = post.publish_status == "published"
     post.publish_status = PublishStatus.archived.value
     await session.commit()
     if was_published:
-        await emit_event("post.unpublished", _post_event_data(post, include_updated=False), user.id)
+        await emit_event(
+            "post.unpublished",
+            _post_event_data(post, site, include_updated=False),
+            user.id,
+            site=site.slug,
+        )
 
 
-async def schedule_post(session: AsyncSession, post_id: uuid.UUID, scheduled_at: Any) -> AdminPost:
-    post = await _load_post(session, post_id)
+async def schedule_post(
+    session: AsyncSession,
+    post_id: uuid.UUID,
+    scheduled_at: Any,
+    *,
+    site_id: uuid.UUID,
+) -> AdminPost:
+    post = await _load_post(session, post_id, site_id=site_id)
     if post.publish_status == "published":
         raise ProblemException(
             status=409,
@@ -377,24 +452,29 @@ async def schedule_post(session: AsyncSession, post_id: uuid.UUID, scheduled_at:
     _validate_for_publish(post)
     post.scheduled_at = scheduled_at
     await session.commit()
-    post = await _load_post(session, post.id)
-    counts = await tag_counts(session, published_only=False)
+    post = await _load_post(session, post.id, site_id=site_id)
+    counts = await tag_counts(session, published_only=False, site_id=site_id)
     return admin_post(post, counts)
 
 
-async def cancel_schedule(session: AsyncSession, post_id: uuid.UUID) -> AdminPost:
-    post = await _load_post(session, post_id)
+async def cancel_schedule(
+    session: AsyncSession, post_id: uuid.UUID, *, site_id: uuid.UUID
+) -> AdminPost:
+    post = await _load_post(session, post_id, site_id=site_id)
     post.scheduled_at = None
     await session.commit()
-    post = await _load_post(session, post.id)
-    counts = await tag_counts(session, published_only=False)
+    post = await _load_post(session, post.id, site_id=site_id)
+    counts = await tag_counts(session, published_only=False, site_id=site_id)
     return admin_post(post, counts)
 
 
-async def duplicate_post(session: AsyncSession, post_id: uuid.UUID, user: User) -> AdminPost:
-    original = await _load_post(session, post_id)
-    slug = await _unique_slug(session, f"{original.slug}-copia")
+async def duplicate_post(
+    session: AsyncSession, post_id: uuid.UUID, user: User, site: Site
+) -> AdminPost:
+    original = await _load_post(session, post_id, site_id=site.id)
+    slug = await _unique_slug(session, f"{original.slug}-copia", site_id=site.id)
     copy = Post(
+        site_id=site.id,
         slug=slug,
         title=f"{original.title} (copia)",
         excerpt=original.excerpt,
@@ -416,12 +496,12 @@ async def duplicate_post(session: AsyncSession, post_id: uuid.UUID, user: User) 
     copy.tags = list(original.tags)
     session.add(copy)
     await session.commit()
-    copy = await _load_post(session, copy.id)
-    counts = await tag_counts(session, published_only=False)
+    copy = await _load_post(session, copy.id, site_id=site.id)
+    counts = await tag_counts(session, published_only=False, site_id=site.id)
     return admin_post(copy, counts)
 
 
-def preview_url(post: Post) -> str:
+def preview_url(post: Post, site: Site) -> str:
     token = create_signed_token(
         settings,
         subject=str(post.id),
@@ -430,7 +510,7 @@ def preview_url(post: Post) -> str:
         expires_delta=timedelta(hours=24),
         extra={"slug": post.slug},
     )
-    base = settings.preview_base_url.rstrip("/")
+    base = (site.preview_url or settings.preview_base_url).rstrip("/")
     return f"{base}/blog/{post.slug}?token={token}"
 
 
@@ -456,7 +536,10 @@ async def publish_scheduled_posts(session: AsyncSession) -> int:
         post.scheduled_at = None
         await session.commit()
         await emit_event(
-            "post.published", _post_event_data(post, include_updated=False), "scheduler"
+            "post.published",
+            _post_event_data(post, post.site, include_updated=False),
+            "scheduler",
+            site=post.site.slug,
         )
         count += 1
     return count

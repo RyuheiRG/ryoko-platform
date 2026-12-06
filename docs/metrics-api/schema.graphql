@@ -50,13 +50,13 @@ type ProjectViews {
 }
 
 type Query {
-  pageViews(range: DateRangeInput!, path: String = null): TimeSeries!
-  topPosts(range: DateRangeInput!, limit: Int! = 10): [TopPost!]!
-  projectViews(range: DateRangeInput!): [ProjectViews!]!
-  projectClicks(range: DateRangeInput!): [ProjectClicks!]!
-  outboundClicks(range: DateRangeInput!, limit: Int! = 20): [OutboundClick!]!
-  adMetrics(range: DateRangeInput!, ad_id: String = null): AdMetrics!
-  realtime(window_minutes: Int! = 5): Int!
+  pageViews(range: DateRangeInput!, path: String = null, site_id: String = null): TimeSeries!
+  topPosts(range: DateRangeInput!, limit: Int! = 10, site_id: String = null): [TopPost!]!
+  projectViews(range: DateRangeInput!, site_id: String = null): [ProjectViews!]!
+  projectClicks(range: DateRangeInput!, site_id: String = null): [ProjectClicks!]!
+  outboundClicks(range: DateRangeInput!, limit: Int! = 20, site_id: String = null): [OutboundClick!]!
+  adMetrics(range: DateRangeInput!, ad_id: String = null, site_id: String = null): AdMetrics!
+  realtime(window_minutes: Int! = 5, site_id: String = null): Int!
 }
 
 type TimeSeries {

@@ -12,6 +12,7 @@
 4. **Las métricas son lo único que el navegador envía.** Se envían después del load, sin bloquear la UI.
 5. **Contrato primero, implementación después.** El frontend se construye contra mocks con estos mismos schemas.
 6. **Nada de secretos en el cliente.** El token de administración vive solo en el CMS.
+7. **Dos productos, un CMS.** `landing` y `blog` son sitios independientes con contenido, settings, preview y deploy propios. Comparten media y documentos.
 
 ## 2. Arquitectura
 
@@ -140,6 +141,13 @@ No renderiza HTML. No sirve el blog. No recibe métricas.
 ### 4.3 Modelo de datos
 
 ```text
+sites 1──* posts
+sites 1──* tags
+sites 1──* projects
+sites 1──* landing_sections
+sites 1──1 site_settings
+sites 1──* redirects
+
 users 1──* posts
 posts *──* tags            (post_tags)
 posts 1──0..1 media          (cover)
@@ -147,11 +155,11 @@ posts 1──0..1 media          (og_image)
 projects 1──* project_media *──1 media
 projects 1──0..1 media        (cover)
 projects 1──0..1 media        (og_image)
-landing_sections
-site_settings
-documents
-redirects
+media                        (compartido entre sitios)
+documents                    (compartido entre sitios)
 ```
+
+Sitios iniciales: `landing` (`https://ryuheirg.dev`) y `blog` (`https://blog.ryuheirg.dev`). Posts y tags pertenecen al blog; proyectos y landing al sitio landing. La unicidad de `slug` es por sitio: `(site_id, slug)`.
 
 ### 4.4 Enums
 
@@ -358,6 +366,12 @@ redirects
 
 Todos requieren JWT con rol `admin` o `editor`. Prefijo `/v1/admin`.
 
+**Sitios.** Los endpoints de contenido aceptan `?site=landing|blog`. Si se omite, se usa el sitio histórico del recurso (`posts`/`tags`/`redirects` → blog; `projects`/`landing`/`settings` → landing). El admin usa siempre el parámetro para evitar ambigüedad.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/v1/admin/sites` | Listar los sitios disponibles |
+
 #### Auth
 
 | Método | Ruta | Descripción |
@@ -371,7 +385,7 @@ Todos requieren JWT con rol `admin` o `editor`. Prefijo `/v1/admin`.
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/v1/admin/posts` | Listar todos los estados. Query: `publish_status`, `q`, `tag`, `page`, `limit`, `sort` |
+| GET | `/v1/admin/posts` | Listar todos los estados. Query: `site`, `publish_status`, `q`, `tag`, `page`, `limit`, `sort` |
 | POST | `/v1/admin/posts` | Crear post |
 | GET | `/v1/admin/posts/{id}` | Obtener post completo |
 | PATCH | `/v1/admin/posts/{id}` | Actualizar campos |
@@ -446,7 +460,7 @@ Reglas:
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/v1/admin/projects` | Listar. Query: `publish_status`, `lifecycle_status`, `featured`, `page`, `limit`, `sort` |
+| GET | `/v1/admin/projects` | Listar. Query: `site`, `publish_status`, `lifecycle_status`, `featured`, `page`, `limit`, `sort` |
 | POST | `/v1/admin/projects` | Crear |
 | GET | `/v1/admin/projects/{id}` | Obtener |
 | PATCH | `/v1/admin/projects/{id}` | Actualizar |
@@ -498,7 +512,7 @@ Reglas:
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/v1/admin/tags` | Listar |
+| GET | `/v1/admin/tags` | Listar. Query: `site` |
 | POST | `/v1/admin/tags` | Crear `{ name, slug, description }` |
 | PATCH | `/v1/admin/tags/{id}` | Actualizar |
 | DELETE | `/v1/admin/tags/{id}` | Eliminar si no tiene posts |
@@ -507,7 +521,7 @@ Reglas:
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/v1/admin/landing` | Obtener todas las secciones |
+| GET | `/v1/admin/landing` | Obtener todas las secciones. Query: `site` |
 | PUT | `/v1/admin/landing` | Reemplazar el documento completo |
 | PATCH | `/v1/admin/landing/{section}` | Actualizar una sección (`hero`, `about`, `stack`, `certifications`, `contact`) |
 
@@ -590,7 +604,7 @@ Formatos: PDF. Tamaño máximo: 20 MB.
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/v1/admin/settings` | Obtener |
+| GET | `/v1/admin/settings` | Obtener. Query: `site` |
 | PUT | `/v1/admin/settings` | Reemplazar |
 | PATCH | `/v1/admin/settings` | Actualizar campos |
 
@@ -598,27 +612,41 @@ Formatos: PDF. Tamaño máximo: 20 MB.
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/v1/admin/redirects` | Listar |
-| POST | `/v1/admin/redirects` | Crear `{ from_path, to_path, status }` |
+| GET | `/v1/admin/redirects` | Listar. Query: `site` (sin `site` devuelve la unión) |
+| POST | `/v1/admin/redirects` | Crear `{ from_path, to_path, status }`. `site` opcional; por defecto se infiere de `from_path` |
 | DELETE | `/v1/admin/redirects/{id}` | Eliminar |
 
 ### 4.7 Endpoints públicos
 
 Requieren `Authorization: Bearer <CMS_API_TOKEN>` todos los endpoints excepto `/v1/public/health`. Solo lectura. `Cache-Control: private, max-age=60, stale-while-revalidate=300` y `Vary: Authorization`.
 
+Cada producto consume su propio prefijo `/v1/public/sites/{site_slug}`. Así el build de la landing no puede recibir posts del blog ni viceversa.
+
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/v1/public/site` | Site settings + navegación |
-| GET | `/v1/public/landing` | Landing completa |
-| GET | `/v1/public/posts` | Posts publicados. Query: `page`, `limit`, `tag`, `featured`, `q`, `sort` |
-| GET | `/v1/public/posts/{slug}` | Post completo por slug |
-| GET | `/v1/public/posts/{slug}/related` | Relacionados. Query: `limit` (default 3, max 6) |
-| GET | `/v1/public/projects` | Proyectos publicados. Query: `page`, `limit`, `featured`, `stack`, `sort` |
-| GET | `/v1/public/projects/{slug}` | Proyecto completo |
-| GET | `/v1/public/tags` | Tags con `post_count` |
-| GET | `/v1/public/tags/{slug}` | Tag + posts publicados |
-| GET | `/v1/public/redirects` | Redirects para generar configuración de Vercel |
+| GET | `/v1/public/sites` | Lista de sitios activos |
+| GET | `/v1/public/sites/{site}/site` | Site settings + navegación de ese sitio |
+| GET | `/v1/public/sites/{site}/landing` | Landing completa (solo landing) |
+| GET | `/v1/public/sites/{site}/posts` | Posts publicados. Query: `page`, `limit`, `tag`, `featured`, `q`, `sort` |
+| GET | `/v1/public/sites/{site}/posts/{slug}` | Post completo por slug |
+| GET | `/v1/public/sites/{site}/posts/{slug}/related` | Relacionados. Query: `limit` (default 3, max 6) |
+| GET | `/v1/public/sites/{site}/projects` | Proyectos publicados. Query: `page`, `limit`, `featured`, `stack`, `sort` |
+| GET | `/v1/public/sites/{site}/projects/{slug}` | Proyecto completo |
+| GET | `/v1/public/sites/{site}/tags` | Tags con `post_count` |
+| GET | `/v1/public/sites/{site}/tags/{slug}` | Tag + posts publicados |
+| GET | `/v1/public/sites/{site}/redirects` | Redirects de ese sitio |
 | GET | `/v1/public/health` | Health check público |
+
+**Aliases heredados.** Durante la migración se mantienen las rutas antiguas para no romper builds existentes:
+
+| Ruta legacy | Equivale a |
+|---|---|
+| `/v1/public/site` | `/v1/public/sites/landing/site` |
+| `/v1/public/landing` | `/v1/public/sites/landing/landing` |
+| `/v1/public/projects`, `/v1/public/projects/{slug}` | `/v1/public/sites/landing/projects...` |
+| `/v1/public/posts`, `/v1/public/posts/{slug}`, `/v1/public/posts/{slug}/related` | `/v1/public/sites/blog/posts...` |
+| `/v1/public/tags`, `/v1/public/tags/{slug}` | `/v1/public/sites/blog/tags...` |
+| `/v1/public/redirects` | Unión de los redirects de ambos sitios |
 
 Formas de respuesta:
 
@@ -876,12 +904,14 @@ Códigos:
   "type": "post.published",
   "occurred_at": "2026-11-15T18:05:00Z",
   "api_version": "v1",
+  "site": "blog",
   "data": {
     "post_id": "0b7f3c2e-...",
     "slug": "como-construi-ryoko",
+    "site": "blog",
     "publish_status": "published",
     "published_at": "2026-11-15T18:05:00Z",
-    "url": "https://ryuheirg.dev/blog/como-construi-ryoko"
+    "url": "https://blog.ryuheirg.dev/blog/como-construi-ryoko"
   },
   "metadata": {
     "actor_id": "1a2b...",
@@ -890,7 +920,7 @@ Códigos:
 }
 ```
 
-Regla: el payload incluye lo mínimo para decidir y notificar. El receptor puede consultar la Content API para obtener el recurso completo.
+Regla: el payload incluye lo mínimo para decidir y notificar. `site` en el nivel superior identifica el producto que debe reconstruirse (`landing` o `blog`); los eventos compartidos (`media.updated`, `document.*`) lo omiten. El receptor puede consultar la Content API para obtener el recurso completo.
 
 ### 5.4 Tipos de evento
 
@@ -922,7 +952,8 @@ Regla: el payload incluye lo mínimo para decidir y notificar. El receptor puede
 - Después de 5 fallos: `dead_letter`.
 - Idempotencia por `event_id`.
 - Log de cada intento: `attempt`, `status_code`, `error`, `duration_ms`.
-- Si n8n falla, fallback directo a `VERCEL_DEPLOY_HOOK_URL`.
+- El destino de deploy se elige por `site`: `LANDING_DEPLOY_HOOK_URL` o `BLOG_DEPLOY_HOOK_URL`.
+- Si el hook del sitio no está configurado, fallback al legacy `VERCEL_DEPLOY_HOOK_URL`.
 - Si Vercel falla, notificar a Discord/Telegram y marcar `failed`.
 
 ### 5.6 Flujo n8n
@@ -941,7 +972,7 @@ Requieren JWT de administrador con el mismo `JWT_SECRET`, issuer y algoritmo que
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/v1/admin/events` | Listar eventos. Query: `status`, `type`, `page`, `limit` |
+| GET | `/v1/admin/events` | Listar eventos. Query: `status`, `type`, `site`, `page`, `limit` |
 | GET | `/v1/admin/events/{id}` | Detalle + intentos |
 | POST | `/v1/admin/events/{id}/retry` | Reintentar manualmente |
 
@@ -952,6 +983,7 @@ Requieren JWT de administrador con el mismo `JWT_SECRET`, issuer y algoritmo que
 | `id` | UUID |
 | `event_id` | UUID |
 | `type` | string |
+| `site` | `landing` \| `blog` \| null |
 | `status` | `queued` \| `processing` \| `delivered` \| `failed` \| `dead_letter` |
 | `attempts` | int |
 | `last_error` | string \| null |
@@ -995,6 +1027,8 @@ Endpoint: `POST https://metrics.ryuheirg.dev/graphql`
 | Queries del dashboard | `Authorization: Bearer <JWT>` con rol `admin` |
 
 `X-Site-Key` no es un secreto crítico: identifica el sitio y permite rate limiting. No permite leer datos. El servidor resuelve el `site_id` a partir de esta key; el cliente no puede elegir el sitio.
+
+Cada producto usa su propia key. Se configuran en `SITE_KEYS` con el formato `landing=<key>,blog=<key>`. La variable legacy `SITE_KEY` sigue funcionando y resuelve a `SITE_ID`.
 
 Los JWT del dashboard los emite la Content API con el **mismo** `JWT_SECRET`, issuer y algoritmo que la Metrics API, para que un token de administrador sirva en ambas.
 
@@ -1082,14 +1116,19 @@ type AdMetrics {
 }
 
 type Query {
-  pageViews(range: DateRangeInput!, path: String): TimeSeries!
-  topPosts(range: DateRangeInput!, limit: Int = 10): [TopPost!]!
-  projectViews(range: DateRangeInput!): [ProjectViews!]!
-  projectClicks(range: DateRangeInput!): [ProjectClicks!]!
-  outboundClicks(range: DateRangeInput!, limit: Int = 20): [OutboundClick!]!
-  adMetrics(range: DateRangeInput!, ad_id: String): AdMetrics!
-  realtime(window_minutes: Int = 5): Int!
+  pageViews(range: DateRangeInput!, path: String, site_id: String): TimeSeries!
+  topPosts(range: DateRangeInput!, limit: Int = 10, site_id: String): [TopPost!]!
+  projectViews(range: DateRangeInput!, site_id: String): [ProjectViews!]!
+  projectClicks(range: DateRangeInput!, site_id: String): [ProjectClicks!]!
+  outboundClicks(range: DateRangeInput!, limit: Int = 20, site_id: String): [OutboundClick!]!
+  adMetrics(range: DateRangeInput!, ad_id: String, site_id: String): AdMetrics!
+  realtime(window_minutes: Int = 5, site_id: String): Int!
 }
+```
+
+`site_id` es opcional en las queries: si se omite, el dashboard agrega todos los sitios. El admin lo envía con el producto seleccionado (`landing` o `blog`).
+
+```graphql
 
 type Mutation {
   trackEvent(input: TrackEventInput!): TrackEventPayload!
@@ -1146,33 +1185,34 @@ Response:
 ### 6.5 Ejemplo de query
 
 ```graphql
-query Dashboard($range: DateRangeInput!) {
-  pageViews(range: $range) {
+query Dashboard($range: DateRangeInput!, $siteId: String) {
+  pageViews(range: $range, site_id: $siteId) {
     total
     points { date value }
   }
-  topPosts(range: $range, limit: 5) {
+  topPosts(range: $range, limit: 5, site_id: $siteId) {
     slug
     title
     views
   }
-  projectViews(range: $range) {
+  projectViews(range: $range, site_id: $siteId) {
     slug
     views
   }
-  projectClicks(range: $range) {
+  projectClicks(range: $range, site_id: $siteId) {
     slug
     clicks
   }
-  outboundClicks(range: $range, limit: 10) {
+  outboundClicks(range: $range, limit: 10, site_id: $siteId) {
     url
     clicks
   }
-  adMetrics(range: $range) {
+  adMetrics(range: $range, site_id: $siteId) {
     impressions
     clicks
     ctr
   }
+  realtime(window_minutes: 5, site_id: $siteId)
 }
 ```
 
@@ -1295,7 +1335,9 @@ Métodos: `POST`, `OPTIONS`. Headers: `Content-Type`, `X-Site-Key`, `Authorizati
 | `WEBHOOK_SECRET` | 32+ bytes | sí |
 | `N8N_WEBHOOK_URL` | `https://n8n.../webhook/...` | sí |
 | `N8N_SHARED_SECRET` | 32+ bytes | sí |
-| `VERCEL_DEPLOY_HOOK_URL` | `https://api.vercel.com/v1/integrations/deploy/...` | sí |
+| `LANDING_DEPLOY_HOOK_URL` | `https://api.vercel.com/v1/integrations/deploy/...` | sí |
+| `BLOG_DEPLOY_HOOK_URL` | `https://api.vercel.com/v1/integrations/deploy/...` | sí |
+| `VERCEL_DEPLOY_HOOK_URL` | Hook legacy de fallback | sí |
 | `DISCORD_WEBHOOK_URL` | `https://discord.com/api/webhooks/...` | sí |
 | `CORS_ORIGINS` | `https://cms.ryuheirg.dev` | no |
 | `REDIS_URL` | `redis://...` | sí |
@@ -1308,7 +1350,8 @@ Métodos: `POST`, `OPTIONS`. Headers: `Content-Type`, `X-Site-Key`, `Authorizati
 | `DATABASE_URL` | `postgresql+asyncpg://...` | sí |
 | `JWT_SECRET` | 32+ bytes | sí (mismo valor que Content API) |
 | `SITE_ID` | `ryoko` | no |
-| `SITE_KEY` | `...` | no (público) |
+| `SITE_KEY` | `...` | no (público, legacy) |
+| `SITE_KEYS` | `landing=...,blog=...` | no (público) |
 | `IP_HASH_SALT` | `...` | sí |
 | `CORS_ORIGINS` | `https://ryuheirg.dev,...` | no |
 | `REDIS_URL` | `redis://...` | sí |
@@ -1321,49 +1364,56 @@ Métodos: `POST`, `OPTIONS`. Headers: `Content-Type`, `X-Site-Key`, `Authorizati
 | `JWT_SECRET` | Content API, Webhook API, Metrics API |
 | `WEBHOOK_SECRET` | Content API, Webhook API |
 | `CMS_API_TOKEN` | Content API, build del frontend |
-| `SITE_KEY` | Metrics API, frontend (es público) |
+| `SITE_KEYS` / `SITE_KEY` | Metrics API, frontends (son públicos) |
 
-> En el frontend la variable se llama `METRICS_SITE_KEY`; su valor es exactamente el mismo que `SITE_KEY` en la Metrics API. `SITE_ID` solo existe en la Metrics API y no lo envía el cliente.
+> En cada frontend la variable se llama `METRICS_SITE_KEY`; su valor es el key correspondiente del producto en `SITE_KEYS`. `SITE_ID` solo existe en la Metrics API y no lo envía el cliente; el servidor deriva el `site_id` desde la key.
 
 ### 7.3 Tablas PostgreSQL
 
 #### Content API
 
 ```sql
+sites (id uuid pk, slug citext unique, name text, public_url text, preview_url text null,
+       is_active bool, sort_order int, created_at timestamptz, updated_at timestamptz)
 users (id uuid pk, email citext unique, password_hash text, role text,
        display_name text null, alias text null, avatar_media_id uuid null, bio text null,
        github_url text null, linkedin_url text null, created_at timestamptz)
-posts (id uuid pk, slug citext unique, title text, excerpt text, content_md text,
+posts (id uuid pk, site_id uuid fk sites, slug citext, title text, excerpt text, content_md text,
        cover_media_id uuid null, publish_status text, type text, featured bool, published_at timestamptz,
        scheduled_at timestamptz null, reading_time_minutes int, author_id uuid,
        seo_title text, seo_description text, og_media_id uuid null,
-       canonical_url text null, noindex bool, created_at timestamptz, updated_at timestamptz)
-tags (id uuid pk, slug citext unique, name text, description text null)
+       canonical_url text null, noindex bool, created_at timestamptz, updated_at timestamptz,
+       unique(site_id, slug))
+tags (id uuid pk, site_id uuid fk sites, slug citext, name text, description text null,
+      unique(site_id, slug))
 post_tags (post_id uuid, tag_id uuid, pk(post_id, tag_id))
-projects (id uuid pk, slug citext unique, title text, summary text, case_study_md text,
+projects (id uuid pk, site_id uuid fk sites, slug citext, title text, summary text, case_study_md text,
           cover_media_id uuid null, stack text[], year int, publish_status text,
           lifecycle_status text,
           featured bool, sort_order int, repo_url text null, demo_url text null,
           github_repo text null, role text null, team text[], learnings text[],
           seo_title text, seo_description text, og_media_id uuid null,
-          canonical_url text null, noindex bool, created_at timestamptz, updated_at timestamptz)
+          canonical_url text null, noindex bool, created_at timestamptz, updated_at timestamptz,
+          unique(site_id, slug))
 project_media (project_id uuid, media_id uuid, role text, sort_order int, pk(project_id, media_id, role))
 media (id uuid pk, url text, storage_key text, width int, height int, mime_type text,
        size_bytes bigint, alt text, blurhash text null, created_at timestamptz)
 documents (id uuid pk, title text, kind text, url text, storage_key text, mime_type text,
            size_bytes bigint, created_at timestamptz)
-landing_sections (key text pk, content_json jsonb, updated_at timestamptz)
-site_settings (id int pk default 1, content_json jsonb, updated_at timestamptz)
-redirects (id uuid pk, from_path text unique, to_path text, status int, created_at timestamptz)
+landing_sections (site_id uuid fk sites, key text, content_json jsonb, updated_at timestamptz,
+                  pk(site_id, key))
+site_settings (site_id uuid pk fk sites, content_json jsonb, updated_at timestamptz)
+redirects (id uuid pk, site_id uuid fk sites, from_path text, to_path text, status int,
+           created_at timestamptz, unique(site_id, from_path))
 refresh_tokens (id uuid pk, user_id uuid, token_hash text, expires_at timestamptz, revoked_at timestamptz null)
 ```
 
 #### Webhook API
 
 ```sql
-webhook_events (id uuid pk, event_id uuid unique, event_type text, payload_json jsonb,
-                status text, attempts int, last_error text null, received_at timestamptz,
-                processed_at timestamptz null)
+webhook_events (id uuid pk, event_id uuid unique, event_type text, site text null,
+                payload_json jsonb, status text, attempts int, last_error text null,
+                received_at timestamptz, processed_at timestamptz null)
 webhook_attempts (id bigserial pk, event_id uuid, attempt int, status_code int null,
                   error text null, duration_ms int, created_at timestamptz)
 ```

@@ -98,6 +98,7 @@ def test_track_event_deduplicates_event_id(client: TestClient, admin_token: str)
     stored = fetch_row(event["event_id"])
     assert stored["event_type"] == "POST_VIEW"
     assert stored["path"] == "/blog/como-construi-ryoko"
+    assert stored["site_id"] == "ryoko"
 
     today = datetime.now(tz=UTC).date()
     query = """
@@ -226,6 +227,62 @@ def test_batch_tracking_and_batch_limit(client: TestClient, admin_token: str) ->
     assert "errors" not in dashboard
     assert {"slug": "secureup", "views": 1} in dashboard["data"]["projectViews"]
     assert {"slug": "secureup", "clicks": 1} in dashboard["data"]["projectClicks"]
+
+
+def test_site_keys_resolve_and_filter(
+    client: TestClient, admin_token: str, monkeypatch: Any
+) -> None:
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "site_keys", "landing=landing-key,blog=blog-key")
+
+    event = _event(type="PAGE_VIEW", path="/blog/desde-blog")
+    tracked = client.post(
+        "/graphql",
+        headers={"X-Site-Key": "blog-key"},
+        json={
+            "query": (
+                "mutation Track($input: TrackEventInput!) {"
+                " trackEvent(input: $input) { ok duplicate } }"
+            ),
+            "variables": {"input": event},
+        },
+    )
+    assert tracked.status_code == 200
+    assert tracked.json()["data"]["trackEvent"]["ok"] is True
+
+    stored = fetch_row(event["event_id"])
+    assert stored["site_id"] == "blog"
+
+    today = datetime.now(tz=UTC).date()
+    variables = {
+        "range": {
+            "from": f"{today - timedelta(days=1)}T00:00:00Z",
+            "to": f"{today + timedelta(days=1)}T00:00:00Z",
+        }
+    }
+    query = """
+      query Scoped($range: DateRangeInput!) {
+        blog: pageViews(range: $range, site_id: "blog") { total }
+        landing: pageViews(range: $range, site_id: "landing") { total }
+      }
+    """
+    scoped = _dashboard(client, admin_token, query, variables)
+    assert "errors" not in scoped
+    assert scoped["data"]["blog"]["total"] >= 1
+    assert scoped["data"]["landing"]["total"] == 0
+
+    invalid = client.post(
+        "/graphql",
+        headers={"X-Site-Key": "otra-key"},
+        json={
+            "query": (
+                "mutation Track($input: TrackEventInput!) { trackEvent(input: $input) { ok } }"
+            ),
+            "variables": {"input": _event()},
+        },
+    )
+    assert "X-Site-Key" in invalid.json()["errors"][0]["message"]
 
 
 def test_occurred_at_window(client: TestClient) -> None:

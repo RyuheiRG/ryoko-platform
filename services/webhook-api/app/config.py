@@ -12,7 +12,10 @@ class Settings(CommonSettings):
     webhook_secret: SecretStr = Field(min_length=32)
     n8n_webhook_url: str | None = None
     n8n_shared_secret: SecretStr | None = None
+    # Legacy: target used when no site-specific hook is configured.
     vercel_deploy_hook_url: str | None = None
+    landing_deploy_hook_url: str | None = None
+    blog_deploy_hook_url: str | None = None
     discord_webhook_url: str | None = None
     max_attempts: int = 5
     worker_enabled: bool = True
