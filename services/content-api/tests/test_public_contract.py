@@ -90,15 +90,15 @@ def test_public_projects_and_landing(client: TestClient, public_headers: dict[st
     assert body["meta"]["total"] == 3
     assert {project["slug"] for project in body["data"]} == {
         "frame-data-bayes",
-        "secureup",
-        "vaca-cubica",
+        "event-manager-vite",
+        "api-rest-cyber-linkuei",
     }
     for project in body["data"]:
         assert project["publish_status"] == "published"
         assert project["lifecycle_status"] in {"live", "wip", "archived"}
         assert "github_repo" not in project
 
-    detail = client.get("/v1/public/projects/secureup", headers=public_headers)
+    detail = client.get("/v1/public/projects/event-manager-vite", headers=public_headers)
     assert detail.status_code == 200
     project = detail.json()["data"]
     assert project["case_study_md"]

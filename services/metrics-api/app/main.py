@@ -61,6 +61,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["POST", "OPTIONS"],
     allow_headers=["Content-Type", "X-Site-Key", "Authorization"],
+    allow_private_network=True,
     max_age=86400,
 )
 

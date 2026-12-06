@@ -29,15 +29,25 @@ def test_public_sites_are_independent(client: TestClient, public_headers: dict[s
     landing_projects = client.get("/v1/public/sites/landing/projects", headers=public_headers)
     assert landing_projects.status_code == 200
     assert landing_projects.json()["meta"]["total"] == 3
+    assert {project["slug"] for project in landing_projects.json()["data"]} == {
+        "frame-data-bayes",
+        "event-manager-vite",
+        "api-rest-cyber-linkuei",
+    }
     blog_projects = client.get("/v1/public/sites/blog/projects", headers=public_headers)
     assert blog_projects.status_code == 200
-    assert blog_projects.json()["meta"]["total"] == 0
+    assert blog_projects.json()["meta"]["total"] == 3
+    assert {project["slug"] for project in blog_projects.json()["data"]} == {
+        "frame-data-bayes",
+        "secureup",
+        "vaca-cubica",
+    }
 
     assert client.get("/v1/public/sites/blog/tags", headers=public_headers).json()["data"] != []
     assert client.get("/v1/public/sites/landing/tags", headers=public_headers).json()["data"] == []
 
-    # The blog has no landing document; the landing keeps its own.
-    assert client.get("/v1/public/sites/blog/landing", headers=public_headers).status_code == 404
+    # Each product owns its landing document and projects.
+    assert client.get("/v1/public/sites/blog/landing", headers=public_headers).status_code == 200
     assert client.get("/v1/public/sites/landing/landing", headers=public_headers).status_code == 200
 
 

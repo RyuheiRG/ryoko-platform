@@ -239,7 +239,7 @@ async def seed(session: AsyncSession) -> dict[str, int]:
         cover_id = item.get("cover", {}).get("id") if item.get("cover") else None
         project = Project(
             id=_uuid(item["id"]),
-            site_id=LANDING_SITE_ID,
+            site_id=BLOG_SITE_ID if item.get("site") == "blog" else LANDING_SITE_ID,
             slug=item["slug"],
             title=item["title"],
             summary=item["summary"],
@@ -290,10 +290,11 @@ async def seed(session: AsyncSession) -> dict[str, int]:
         "certifications": landing["certifications"],
         "contact": landing["contact"],
     }
-    for key, content in sections.items():
-        await session.merge(
-            LandingSection(site_id=LANDING_SITE_ID, key=key, content_json=content)
-        )
+    for site_id in (LANDING_SITE_ID, BLOG_SITE_ID):
+        for key, content in sections.items():
+            await session.merge(
+                LandingSection(site_id=site_id, key=key, content_json=content)
+            )
     await session.merge(SiteSetting(site_id=LANDING_SITE_ID, content_json=payload["site"]))
     await session.merge(
         SiteSetting(site_id=BLOG_SITE_ID, content_json=_blog_settings(payload["site"]))
@@ -306,7 +307,7 @@ async def seed(session: AsyncSession) -> dict[str, int]:
         "tags": len(tags),
         "posts": posts_count,
         "projects": projects_count,
-        "landing_sections": len(sections),
+        "landing_sections": len(sections) * 2,
         "site_settings": 2,
         "users": 1,
     }
